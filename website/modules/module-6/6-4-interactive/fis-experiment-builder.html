@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIS Experiment Builder — Module 6.4</title>
+<style>
+  :root { --aws-orange:#FF9900; --aws-dark:#232F3E; --bg:#0f172a; --surface:#1e293b; --surface2:#263345; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --green:#22c55e; --yellow:#eab308; --red:#ef4444; --blue:#60a5fa; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .header { background: var(--aws-dark); padding: 14px 24px; border-bottom: 2px solid var(--aws-orange); display: flex; align-items: center; gap: 10px; }
+  .badge { background: var(--aws-orange); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 52px); }
+  .config { background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+  .main { padding: 20px; overflow-y: auto; }
+  .lbl { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aws-orange); margin: 16px 0 8px; }
+  .lbl:first-child { margin-top: 0; }
+  select, input[type=range], input[type=number] { width: 100%; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; outline: none; }
+  input[type=range] { padding: 4px; cursor: pointer; accent-color: var(--aws-orange); }
+  .range-labels { display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .build-btn { width: 100%; margin-top: 20px; padding: 12px; background: var(--aws-orange); color: #000; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .checklist { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+  .checklist li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font-size: 0.78rem; }
+  .checklist li.ok { border-color: var(--green); }
+  .checklist li.warn { border-color: var(--yellow); }
+  .check-icon { font-size: 0.85rem; }
+  .code-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+  .code-header { padding: 10px 16px; background: var(--aws-dark); font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .copy-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 3px 10px; border-radius: 4px; font-size: 0.68rem; cursor: pointer; }
+  .copy-btn:hover { border-color: var(--aws-orange); color: var(--aws-orange); }
+  pre { padding: 16px; font-family: 'Courier New', monospace; font-size: 0.72rem; line-height: 1.65; color: #e2e8f0; overflow-x: auto; white-space: pre; max-height: 340px; overflow-y: auto; }
+  .hypothesis { background: var(--surface2); border-left: 3px solid var(--aws-orange); padding: 14px 16px; border-radius: 0 8px 8px 0; margin-bottom: 20px; font-size: 0.82rem; line-height: 1.6; }
+  .hypothesis-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--aws-orange); margin-bottom: 8px; }
+  .budget-impact { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .budget-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; }
+  .budget-val { font-size: 1.3rem; font-weight: 700; }
+  .budget-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .entropy-map { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 20px; }
+  .entropy-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); font-size: 0.78rem; }
+  .entropy-row:first-child { border-top: none; }
+  .entropy-label { color: var(--muted); font-family: monospace; font-size: 0.72rem; }
+  .entropy-action { color: var(--aws-orange); font-family: monospace; font-size: 0.72rem; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span>🎲</span>
+  <h1>FIS Experiment Builder</h1>
+  <span class="badge">MODULE 6.4</span>
+</div>
+<div class="layout">
+  <div class="config">
+    <div class="lbl">Source Entropy Scenario</div>
+    <select id="scenario">
+      <option value="cpu">cpu-stress.yml → aws:ssm:send-command (CPU)</option>
+      <option value="memory">memory-exhaustion.yml → aws:ssm:send-command (Memory)</option>
+      <option value="network">network-partition.yml → aws:network:disrupt-connectivity</option>
+      <option value="db">db-connection-exhaustion.yml → aws:rds:failover-db-cluster</option>
+      <option value="deployment">deployment-failure.yml → aws:ecs:stop-task</option>
+    </select>
+
+    <div class="lbl">Target Resource Type</div>
+    <select id="targetType">
+      <option value="ecs">Amazon ECS (Tasks)</option>
+      <option value="ec2">Amazon EC2 (Instances)</option>
+      <option value="rds">Amazon RDS/Aurora</option>
+      <option value="lambda">AWS Lambda</option>
+    </select>
+
+    <div class="lbl">Blast Radius</div>
+    <input type="range" id="blastRadius" min="5" max="100" value="30" oninput="document.getElementById('blastLabel').textContent=this.value+'%'">
+    <div class="range-labels">
+      <span>5% (safest)</span>
+      <span id="blastLabel">30%</span>
+      <span>100% (all)</span>
+    </div>
+
+    <div class="lbl">Experiment Duration (minutes)</div>
+    <input type="range" id="duration" min="1" max="30" value="5" oninput="document.getElementById('durationLabel').textContent=this.value+' min'">
+    <div class="range-labels">
+      <span>1 min</span>
+      <span id="durationLabel">5 min</span>
+      <span>30 min</span>
+    </div>
+
+    <div class="lbl">SLO Target (for stop condition)</div>
+    <select id="sloTarget">
+      <option value="99">99.0%</option>
+      <option value="99.5">99.5%</option>
+      <option value="99.9" selected>99.9%</option>
+      <option value="99.95">99.95%</option>
+    </select>
+
+    <div class="lbl">Service Tag (for targeting)</div>
+    <input type="text" id="serviceTag" style="padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.82rem;outline:none" value="checkout-api" placeholder="service-name tag value">
+
+    <button class="build-btn" onclick="buildExperiment()">Build FIS Template →</button>
+  </div>
+
+  <div class="main" id="mainContent">
+    <div style="text-align:center;padding:60px;color:var(--muted)">
+      <div style="font-size:2.5rem;margin-bottom:16px">🎲</div>
+      <div style="font-size:1rem;font-weight:600;margin-bottom:8px">Build your FIS experiment</div>
+      <div style="font-size:0.82rem">Select the entropy scenario you want to replicate in AWS, configure your target and blast radius, then build the FIS template.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const scenarios = {
+  cpu: {
+    entropyFile: 'cpu-stress.yml',
+    fisAction: 'aws:ssm:send-command',
+    fisDoc: 'AWSFIS-Run-CPU-Stress',
+    docParams: '{"DurationSeconds": "{DURATION}", "CPU": "0", "InstallDependencies": "True"}',
+    steadyState: 'Checkout API p99 latency < 500ms, error rate < 0.1%',
+    prediction: 'CPU pressure increases latency p99 to 800-1500ms range; error rate may spike briefly',
+    abortCondition: 'Error rate > 5% OR latency p99 > 3000ms',
+    riskLevel: 'medium'
+  },
+  memory: {
+    entropyFile: 'memory-exhaustion.yml',
+    fisAction: 'aws:ssm:send-command',
+    fisDoc: 'AWSFIS-Run-Memory-Stress',
+    docParams: '{"DurationSeconds": "{DURATION}", "Workers": "1", "Percent": "80", "InstallDependencies": "True"}',
+    steadyState: 'Service memory usage < 70% of limit, latency p99 < 500ms',
+    prediction: 'Memory pressure causes GC pressure, latency increases; OOM restart if duration extended',
+    abortCondition: 'Error rate > 10% OR container restarts detected',
+    riskLevel: 'high'
+  },
+  network: {
+    entropyFile: 'network-partition.yml',
+    fisAction: 'aws:network:disrupt-connectivity',
+    fisDoc: null,
+    docParams: null,
+    steadyState: 'All service-to-service calls succeeding, circuit breakers closed',
+    prediction: 'Dependent service calls fail; circuit breaker opens; graceful degradation activates',
+    abortCondition: 'Error rate > 15% (indicates degradation not graceful)',
+    riskLevel: 'high'
+  },
+  db: {
+    entropyFile: 'db-connection-exhaustion.yml',
+    fisAction: 'aws:rds:failover-db-cluster',
+    fisDoc: null,
+    docParams: null,
+    steadyState: 'Database connections < 50% of max, query latency < 20ms',
+    prediction: 'RDS failover causes 60-120s of connection errors; application reconnects via connection pool',
+    abortCondition: 'Error rate > 20% for more than 2 minutes',
+    riskLevel: 'high'
+  },
+  deployment: {
+    entropyFile: 'deployment-failure.yml',
+    fisAction: 'aws:ecs:stop-task',
+    fisDoc: null,
+    docParams: null,
+    steadyState: 'All ECS tasks healthy, no recent task restarts',
+    prediction: 'Tasks stop; ECS replaces within 60s; ALB drains affected targets',
+    abortCondition: 'Service capacity drops below 50% for more than 3 minutes',
+    riskLevel: 'medium'
+  }
+};
+
+function buildExperiment() {
+  const scenarioKey = document.getElementById('scenario').value;
+  const targetType = document.getElementById('targetType').value;
+  const blast = parseInt(document.getElementById('blastRadius').value);
+  const duration = parseInt(document.getElementById('duration').value);
+  const slo = parseFloat(document.getElementById('sloTarget').value);
+  const serviceTag = document.getElementById('serviceTag').value || 'checkout-api';
+  const s = scenarios[scenarioKey];
+
+  const durationISO = `PT${duration}M`;
+  const budgetFraction = (100 - slo) / 100;
+  const budgetConsumedPct = (duration / (30 * 24 * 60) / budgetFraction * 100).toFixed(2);
+  const riskColor = s.riskLevel === 'high' ? 'var(--red)' : s.riskLevel === 'medium' ? 'var(--yellow)' : 'var(--green)';
+
+  const template = buildTemplate(scenarioKey, targetType, blast, duration, serviceTag, s);
+  const cliCmd = `# Start the experiment
+EXPERIMENT_ID=$(aws fis start-experiment \\
+  --experiment-template-id EXTabc123def \\
+  --query 'experiment.id' --output text)
+
+echo "Experiment started: $EXPERIMENT_ID"
+
+# Wait for completion (use experiment-completed)
+aws fis wait experiment-completed --id $EXPERIMENT_ID
+
+# Get result
+aws fis get-experiment --id $EXPERIMENT_ID \\
+  --query 'experiment.{state:state,start:startTime,end:endTime}'`;
+
+  document.getElementById('mainContent').innerHTML = `
+    <div class="hypothesis">
+      <div class="hypothesis-title">Experiment Hypothesis</div>
+      <div><strong>Steady State:</strong> ${s.steadyState}</div>
+      <div style="margin-top:6px"><strong>Action:</strong> Inject ${scenarioKey} via FIS on ${blast}% of ${targetType.toUpperCase()} resources tagged <code>service:${serviceTag}</code> for ${duration} minutes</div>
+      <div style="margin-top:6px"><strong>Prediction:</strong> ${s.prediction}</div>
+      <div style="margin-top:6px;color:var(--red)"><strong>Abort If:</strong> ${s.abortCondition} → stop condition fires automatically</div>
+    </div>
+
+    <div class="budget-impact">
+      <div class="budget-card">
+        <div class="budget-val" style="color:${riskColor}">${s.riskLevel.toUpperCase()}</div>
+        <div class="budget-lbl">Risk Level</div>
+      </div>
+      <div class="budget-card">
+        <div class="budget-val" style="color:var(--aws-orange)">${blast}%</div>
+        <div class="budget-lbl">Blast Radius</div>
+      </div>
+      <div class="budget-card">
+        <div class="budget-val" style="color:${parseFloat(budgetConsumedPct) > 10 ? 'var(--yellow)' : 'var(--green)'}">${budgetConsumedPct}%</div>
+        <div class="budget-lbl">Error Budget Consumed (est.)</div>
+      </div>
+    </div>
+
+    <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:10px">Entropy Engine → FIS Mapping</div>
+    <div class="entropy-map">
+      <div class="entropy-row">
+        <span>Entropy scenario</span>
+        <span class="entropy-label">${s.entropyFile}</span>
+      </div>
+      <div class="entropy-row">
+        <span>FIS action</span>
+        <span class="entropy-action">${s.fisAction}</span>
+      </div>
+      ${s.fisDoc ? `<div class="entropy-row"><span>SSM document</span><span class="entropy-label">${s.fisDoc}</span></div>` : ''}
+      <div class="entropy-row">
+        <span>Target type</span>
+        <span class="entropy-label">aws:${targetType}:${targetType === 'ecs' ? 'task' : targetType === 'rds' ? 'cluster' : 'instance'}</span>
+      </div>
+      <div class="entropy-row">
+        <span>Selection</span>
+        <span class="entropy-action">PERCENT(${blast})</span>
+      </div>
+    </div>
+
+    <div style="font-size:0.8rem;font-weight:700;color:var(--aws-orange);margin-bottom:12px">FIS Experiment Template</div>
+    <div class="code-panel">
+      <div class="code-header">
+        <span>fis-experiment-template.json</span>
+        <button class="copy-btn" onclick="copyCode('tpl')">Copy</button>
+      </div>
+      <pre id="tpl">${template}</pre>
+    </div>
+
+    <div style="font-size:0.8rem;font-weight:700;color:var(--aws-orange);margin-bottom:12px">AWS CLI Commands</div>
+    <div class="code-panel">
+      <div class="code-header">
+        <span>run-experiment.sh</span>
+        <button class="copy-btn" onclick="copyCode('cli')">Copy</button>
+      </div>
+      <pre id="cli">${cliCmd}</pre>
+    </div>
+
+    <div style="padding:12px;background:rgba(96,165,250,0.08);border:1px solid rgba(96,165,250,0.25);border-radius:8px;font-size:0.75rem;color:var(--blue)">
+      ⚠️ <strong>Pre-experiment checklist:</strong> (1) Verify steady state with CloudWatch — check p99 latency and error rate are healthy. (2) Confirm stop condition alarm ARN is correct. (3) Start with staging environment before production. (4) Have runbook ready in case stop condition fires and manual remediation is needed.
+    </div>
+  `;
+}
+
+function buildTemplate(scenarioKey, targetType, blast, duration, serviceTag, s) {
+  const durationISO = `PT${duration}M`;
+  const resourceType = `aws:${targetType}:${targetType === 'ecs' ? 'task' : targetType === 'rds' ? 'cluster' : 'instance'}`;
+
+  let actionBlock;
+  if (s.fisDoc) {
+    const params = s.docParams.replace('{DURATION}', duration * 60);
+    actionBlock = `      "actionId": "${s.fisAction}",
+      "parameters": {
+        "documentArn": "arn:aws:ssm:us-east-1::document/${s.fisDoc}",
+        "documentParameters": "${params.replace(/"/g, '\\"')}",
+        "duration": "${durationISO}"
+      }`;
+  } else if (scenarioKey === 'network') {
+    actionBlock = `      "actionId": "${s.fisAction}",
+      "parameters": {
+        "duration": "${durationISO}",
+        "scope": "ALL"
+      }`;
+  } else if (scenarioKey === 'db') {
+    actionBlock = `      "actionId": "${s.fisAction}",
+      "parameters": {}`;
+  } else {
+    actionBlock = `      "actionId": "${s.fisAction}",
+      "parameters": {
+        "duration": "${durationISO}"
+      }`;
+  }
+
+  return `{
+  "description": "${scenarioKey} experiment — mirrors ${s.entropyFile} entropy scenario",
+  "targets": {
+    "target-resources": {
+      "resourceType": "${resourceType}",
+      "resourceTags": {
+        "service": "${serviceTag}",
+        "environment": "production"
+      },
+      "selectionMode": "PERCENT(${blast})"
+    }
+  },
+  "actions": {
+    "${scenarioKey}-injection": {
+${actionBlock},
+      "targets": {
+        "${targetType === 'ecs' ? 'Tasks' : targetType === 'rds' ? 'Clusters' : 'Instances'}": "target-resources"
+      }
+    }
+  },
+  "stopConditions": [
+    {
+      "source": "aws:cloudwatch:alarm",
+      "value": "arn:aws:cloudwatch:us-east-1:ACCOUNT_ID:alarm/${serviceTag}-slo-burn-composite"
+    }
+  ],
+  "roleArn": "arn:aws:iam::ACCOUNT_ID:role/FISExperimentRole",
+  "tags": {
+    "EntropyEquivalent": "${s.entropyFile}",
+    "BlastRadius": "${blast}%",
+    "SafetyLevel": "stop-condition-required"
+  }
+}`;
+}
+
+function copyCode(id) {
+  navigator.clipboard.writeText(document.getElementById(id).textContent);
+}
+</script>
+</body>
+</html>

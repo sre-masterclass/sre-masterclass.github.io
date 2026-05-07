@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudWatch SLO Calculator — Module 6.2</title>
+<style>
+  :root {
+    --aws-orange: #FF9900;
+    --aws-dark: #232F3E;
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #263345;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .header { background: var(--aws-dark); padding: 14px 24px; border-bottom: 2px solid var(--aws-orange); display: flex; align-items: center; gap: 10px; }
+  .header h1 { font-size: 1rem; font-weight: 600; }
+  .badge { background: var(--aws-orange); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 52px); }
+  .config { background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+  .output { padding: 20px; overflow-y: auto; }
+  .label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aws-orange); margin-bottom: 8px; margin-top: 16px; }
+  .label:first-child { margin-top: 0; }
+  select, input[type=number] { width: 100%; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; outline: none; }
+  select:focus, input:focus { border-color: var(--aws-orange); }
+  .calc-btn { width: 100%; margin-top: 20px; padding: 12px; background: var(--aws-orange); color: #000; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .metric-val { font-size: 1.6rem; font-weight: 700; margin-bottom: 4px; }
+  .metric-lbl { font-size: 0.72rem; color: var(--muted); }
+  .green { color: var(--green); }
+  .yellow { color: var(--yellow); }
+  .red { color: var(--red); }
+  .code-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+  .code-header { padding: 10px 16px; background: var(--aws-dark); font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .copy-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 3px 10px; border-radius: 4px; font-size: 0.68rem; cursor: pointer; }
+  .copy-btn:hover { border-color: var(--aws-orange); color: var(--aws-orange); }
+  pre { padding: 16px; font-family: 'Courier New', monospace; font-size: 0.72rem; line-height: 1.65; color: #e2e8f0; overflow-x: auto; white-space: pre; max-height: 280px; overflow-y: auto; }
+  .burn-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .burn-table th { padding: 10px 12px; text-align: left; background: var(--surface2); color: var(--muted); font-weight: 600; font-size: 0.7rem; text-transform: uppercase; }
+  .burn-table td { padding: 10px 12px; border-top: 1px solid var(--border); }
+  .burn-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .section-hdr { font-size: 0.8rem; font-weight: 700; color: var(--aws-orange); margin-bottom: 12px; margin-top: 24px; }
+  .section-hdr:first-child { margin-top: 0; }
+  .info-box { background: rgba(96,165,250,0.08); border: 1px solid rgba(96,165,250,0.3); border-radius: 8px; padding: 12px 14px; font-size: 0.78rem; color: var(--blue); margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span>🎯</span>
+  <h1>CloudWatch SLO Calculator</h1>
+  <span class="badge">MODULE 6.2</span>
+</div>
+<div class="layout">
+  <div class="config">
+    <div class="label">Service Type</div>
+    <select id="svcType">
+      <option value="alb">Application Load Balancer (HTTP)</option>
+      <option value="sqs">SQS Queue (Throughput)</option>
+      <option value="lambda">Lambda Function</option>
+      <option value="custom">Custom CloudWatch Metric</option>
+    </select>
+
+    <div class="label">SLO Target</div>
+    <select id="sloTarget">
+      <option value="99">99.0% (7.2 hr/month budget)</option>
+      <option value="99.5">99.5% (3.6 hr/month budget)</option>
+      <option value="99.9" selected>99.9% (43.8 min/month budget)</option>
+      <option value="99.95">99.95% (21.9 min/month budget)</option>
+      <option value="99.99">99.99% (4.38 min/month budget)</option>
+    </select>
+
+    <div class="label">SLO Window</div>
+    <select id="sloWindow">
+      <option value="7">7 days</option>
+      <option value="28">28 days</option>
+      <option value="30" selected>30 days (calendar month)</option>
+    </select>
+
+    <div class="label">Primary SLI</div>
+    <select id="sliType" onchange="updateLatencyField()">
+      <option value="availability">Availability (error rate)</option>
+      <option value="latency">Latency (percentile)</option>
+      <option value="throughput">Throughput / Freshness</option>
+    </select>
+
+    <div id="latencyField" style="display:none">
+      <div class="label">Latency Threshold (ms)</div>
+      <input type="number" id="latencyMs" value="1000" min="1" max="30000">
+    </div>
+
+    <div class="label">Alarm Name Prefix</div>
+    <input type="text" id="alarmPrefix" style="width:100%;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.82rem;outline:none" value="checkout-api" placeholder="service-name">
+
+    <button class="calc-btn" onclick="calculate()">Calculate SLO Configuration →</button>
+  </div>
+
+  <div class="output" id="output">
+    <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+      <div style="font-size:2.5rem;margin-bottom:16px">📊</div>
+      <div style="font-size:1rem;font-weight:600;margin-bottom:8px">Configure your SLO</div>
+      <div style="font-size:0.82rem">Select your service type, SLO target, and SLI type, then click Calculate to get your CloudWatch alarm configurations.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateLatencyField() {
+  document.getElementById('latencyField').style.display = document.getElementById('sliType').value === 'latency' ? 'block' : 'none';
+}
+
+function calculate() {
+  const svcType = document.getElementById('svcType').value;
+  const sloTarget = parseFloat(document.getElementById('sloTarget').value);
+  const sloWindow = parseInt(document.getElementById('sloWindow').value);
+  const sliType = document.getElementById('sliType').value;
+  const latencyMs = parseFloat(document.getElementById('latencyMs').value);
+  const prefix = document.getElementById('alarmPrefix').value || 'my-service';
+
+  const budgetFraction = (100 - sloTarget) / 100;
+  const windowMinutes = sloWindow * 24 * 60;
+  const budgetMinutes = windowMinutes * budgetFraction;
+  const budgetSeconds = budgetMinutes * 60;
+  const burnRate14 = 14.4;  // 2% budget in 1 hour
+  const burnRate6 = 6;      // 5% budget in 6 hours
+
+  const metricMath = generateMetricMath(svcType, sliType, latencyMs, sloTarget, prefix);
+  const alarmConfigs = generateAlarms(svcType, sliType, latencyMs, sloTarget, prefix);
+  const compositeRule = generateComposite(prefix);
+
+  document.getElementById('output').innerHTML = `
+    <div class="section-hdr">Error Budget Summary</div>
+    <div class="metric-grid">
+      <div class="metric-card">
+        <div class="metric-val green">${sloTarget}%</div>
+        <div class="metric-lbl">SLO Target</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val ${budgetMinutes < 10 ? 'red' : budgetMinutes < 60 ? 'yellow' : 'green'}">${formatBudget(budgetMinutes)}</div>
+        <div class="metric-lbl">Error Budget / ${sloWindow} days</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:var(--aws-orange)">${budgetFraction.toFixed(4).replace(/0+$/, '')}</div>
+        <div class="metric-lbl">Budget Fraction</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:var(--blue)">${(budgetMinutes / sloWindow / 24 * 60).toFixed(1)}s</div>
+        <div class="metric-lbl">Allowed errors / hour</div>
+      </div>
+    </div>
+
+    <div class="section-hdr">Burn Rate Alarm Thresholds</div>
+    <div class="code-panel">
+      <table class="burn-table">
+        <thead>
+          <tr>
+            <th>Window</th><th>Burn Rate Threshold</th><th>Meaning</th><th>Budget Alert</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>5 min + 1 hour (fast)</td>
+            <td style="color:var(--red);font-weight:700">${burnRate14.toFixed(1)}×</td>
+            <td style="color:var(--muted)">Budget exhausted in &lt;2 hours</td>
+            <td style="color:var(--red)">Page immediately</td>
+          </tr>
+          <tr>
+            <td>30 min + 6 hour (slow)</td>
+            <td style="color:var(--yellow);font-weight:700">${burnRate6.toFixed(1)}×</td>
+            <td style="color:var(--muted)">Budget exhausted in &lt;5 days</td>
+            <td style="color:var(--yellow)">Ticket + monitor</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-hdr">CloudWatch Metric Math SLI Expression</div>
+    <div class="code-panel">
+      <div class="code-header">
+        <span>Paste into CloudWatch → Metrics → Graphed Metrics → Math Expression</span>
+        <button class="copy-btn" onclick="copyCode('metric-math')">Copy</button>
+      </div>
+      <pre id="metric-math">${metricMath}</pre>
+    </div>
+
+    <div class="section-hdr">CloudWatch Alarm Configurations</div>
+    <div class="code-panel">
+      <div class="code-header">
+        <span>alarm-configs.json — all 4 alarms (fast burn × 2 + slow burn × 2)</span>
+        <button class="copy-btn" onclick="copyCode('alarm-json')">Copy</button>
+      </div>
+      <pre id="alarm-json">${alarmConfigs}</pre>
+    </div>
+
+    <div class="section-hdr">Composite Alarm (Multi-Window Burn Rate)</div>
+    <div class="code-panel">
+      <div class="code-header">
+        <span>composite-alarm.json — combines fast + slow burn</span>
+        <button class="copy-btn" onclick="copyCode('composite-json')">Copy</button>
+      </div>
+      <pre id="composite-json">${compositeRule}</pre>
+    </div>
+
+    <div class="info-box">
+      💡 <strong>Module 2.6 connection</strong>: These alarm thresholds implement the multi-window burn rate alerting strategy from Module 2.6. The fast burn catches acute incidents; the slow burn catches gradual degradation. The Composite Alarm rule <code>(fast_5m AND fast_1h) OR (slow_30m AND slow_6h)</code> reduces false positives while ensuring both patterns are caught.
+    </div>
+  `;
+}
+
+function formatBudget(minutes) {
+  if (minutes >= 60) return (minutes / 60).toFixed(1) + ' hrs';
+  if (minutes >= 1) return minutes.toFixed(1) + ' min';
+  return (minutes * 60).toFixed(0) + ' sec';
+}
+
+function generateMetricMath(svcType, sliType, latencyMs, sloTarget, prefix) {
+  if (sliType === 'availability') {
+    if (svcType === 'alb') {
+      return `# Availability SLI — ALB error rate
+# Add these two metrics from AWS/ApplicationELB namespace, then add the math expression
+
+m1: RequestCount             [SUM, 5 min, per target group]
+m2: HTTPCode_Target_5XX_Count [SUM, 5 min, per target group]
+
+# Math expression:
+availability = (1 - (m2 / m1)) * 100
+
+# Alarm threshold: ${sloTarget} (alarm when availability drops below SLO target)
+# ComparisonOperator: LessThanThreshold`;
+    }
+    if (svcType === 'lambda') {
+      return `# Availability SLI — Lambda error + throttle rate
+m1: Invocations  [SUM, 5 min]
+m2: Errors       [SUM, 5 min]
+m3: Throttles    [SUM, 5 min]
+
+# Math expression (errors + throttles as failures):
+availability = (1 - ((m2 + m3) / m1)) * 100
+
+# Alarm threshold: ${sloTarget}`;
+    }
+    return `# Availability SLI — Custom metric
+m1: RequestCount or InvocationCount [SUM, 5 min]
+m2: ErrorCount                      [SUM, 5 min]
+
+availability = (1 - (m2 / m1)) * 100
+# Alarm threshold: ${sloTarget}`;
+  }
+  if (sliType === 'latency') {
+    return `# Latency SLI — ALB p99 TargetResponseTime
+# Use ExtendedStatistic (not Statistic) for percentile queries
+
+Namespace:         AWS/ApplicationELB
+MetricName:        TargetResponseTime
+ExtendedStatistic: p99
+Period:            60 seconds
+
+# Alarm threshold: ${(latencyMs / 1000).toFixed(3)} seconds (${latencyMs}ms)
+# ComparisonOperator: GreaterThanThreshold`;
+  }
+  return `# Freshness/Throughput SLI — SQS queue age
+Namespace: AWS/SQS
+MetricName: ApproximateAgeOfOldestMessage
+Statistic: Maximum
+Period: 60 seconds
+
+# Alarm threshold: ${(latencyMs / 1000).toFixed(0)} seconds
+# ComparisonOperator: GreaterThanThreshold
+# When queue age exceeds threshold, throughput SLO is violated`;
+}
+
+function generateAlarms(svcType, sliType, latencyMs, sloTarget, prefix) {
+  const budgetFraction = (100 - sloTarget) / 100;
+  return JSON.stringify([
+    {
+      AlarmName: `${prefix}-fast-burn-5m`,
+      AlarmDescription: `Fast burn rate detection (5-min window) for ${prefix} SLO`,
+      Namespace: "AWS/ApplicationELB",
+      MetricName: "HTTPCode_Target_5XX_Count",
+      Statistic: "Sum",
+      Period: 300,
+      EvaluationPeriods: 1,
+      DatapointsToAlarm: 1,
+      ComparisonOperator: "GreaterThanThreshold",
+      Threshold: 14.4 * budgetFraction
+    },
+    {
+      AlarmName: `${prefix}-fast-burn-1h`,
+      AlarmDescription: `Fast burn rate detection (1-hour window) for ${prefix} SLO`,
+      Period: 3600,
+      EvaluationPeriods: 1,
+      DatapointsToAlarm: 1,
+      ComparisonOperator: "GreaterThanThreshold",
+      Threshold: 14.4 * budgetFraction
+    },
+    {
+      AlarmName: `${prefix}-slow-burn-30m`,
+      AlarmDescription: `Slow burn rate detection (30-min window) for ${prefix} SLO`,
+      Period: 1800,
+      EvaluationPeriods: 1,
+      DatapointsToAlarm: 1,
+      ComparisonOperator: "GreaterThanThreshold",
+      Threshold: 6 * budgetFraction
+    },
+    {
+      AlarmName: `${prefix}-slow-burn-6h`,
+      AlarmDescription: `Slow burn rate detection (6-hour window) for ${prefix} SLO`,
+      Period: 21600,
+      EvaluationPeriods: 1,
+      DatapointsToAlarm: 1,
+      ComparisonOperator: "GreaterThanThreshold",
+      Threshold: 6 * budgetFraction
+    }
+  ], null, 2);
+}
+
+function generateComposite(prefix) {
+  return JSON.stringify({
+    AlarmName: `${prefix}-slo-burn-composite`,
+    AlarmDescription: "Multi-window burn rate alert — Module 2.6 pattern in CloudWatch",
+    AlarmRule: `(ALARM(${prefix}-fast-burn-1h) AND ALARM(${prefix}-fast-burn-5m)) OR (ALARM(${prefix}-slow-burn-6h) AND ALARM(${prefix}-slow-burn-30m))`,
+    AlarmActions: ["arn:aws:sns:us-east-1:123456789:sre-oncall-alerts"],
+    OKActions: ["arn:aws:sns:us-east-1:123456789:sre-oncall-resolved"],
+    InsufficientDataActions: []
+  }, null, 2);
+}
+
+function copyCode(id) {
+  navigator.clipboard.writeText(document.getElementById(id).textContent);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Observability Architecture Planner — Module 6.1</title>
+<style>
+  :root {
+    --aws-orange: #FF9900;
+    --aws-dark: #232F3E;
+    --aws-blue: #1A73E8;
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #263345;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .header { background: var(--aws-dark); padding: 16px 24px; border-bottom: 2px solid var(--aws-orange); display: flex; align-items: center; gap: 12px; }
+  .header h1 { font-size: 1.1rem; font-weight: 600; }
+  .header .badge { background: var(--aws-orange); color: #000; padding: 3px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .container { display: grid; grid-template-columns: 320px 1fr; gap: 0; min-height: calc(100vh - 60px); }
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+  .main { padding: 20px; overflow-y: auto; }
+  .section-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aws-orange); margin-bottom: 12px; margin-top: 20px; }
+  .section-title:first-child { margin-top: 0; }
+  .service-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 16px; }
+  .service-btn { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text-muted); font-size: 0.75rem; cursor: pointer; text-align: center; transition: all 0.15s; }
+  .service-btn.selected { border-color: var(--aws-orange); background: rgba(255,153,0,0.12); color: var(--aws-orange); }
+  .service-btn:hover { border-color: var(--aws-orange); color: var(--text); }
+  .radio-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .radio-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+  .radio-item.selected { border-color: var(--aws-blue); background: rgba(26,115,232,0.1); color: #60a5fa; }
+  .radio-item:hover { border-color: var(--aws-blue); }
+  .radio-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border); flex-shrink: 0; }
+  .radio-item.selected .radio-dot { border-color: var(--aws-blue); background: var(--aws-blue); }
+  .generate-btn { width: 100%; padding: 12px; background: var(--aws-orange); color: #000; border: none; border-radius: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer; margin-top: 16px; }
+  .generate-btn:hover { background: #e68a00; }
+  .diagram-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+  .diagram-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 16px; }
+  .pipeline { display: flex; flex-direction: column; gap: 8px; }
+  .pipeline-row { display: flex; align-items: center; gap: 8px; }
+  .pipeline-node { padding: 10px 14px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+  .node-service { background: rgba(34,197,94,0.15); border: 1px solid var(--green); color: var(--green); }
+  .node-collector { background: rgba(255,153,0,0.15); border: 1px solid var(--aws-orange); color: var(--aws-orange); }
+  .node-backend { background: rgba(26,115,232,0.15); border: 1px solid var(--aws-blue); color: #60a5fa; }
+  .node-managed { background: rgba(148,163,184,0.1); border: 1px solid var(--border); color: var(--text-muted); }
+  .arrow { color: var(--text-muted); font-size: 1rem; }
+  .fan-out { display: flex; gap: 8px; flex-wrap: wrap; }
+  .code-block { background: var(--aws-dark); border: 1px solid var(--border); border-radius: 8px; padding: 16px; font-family: 'Courier New', monospace; font-size: 0.72rem; line-height: 1.6; color: #e2e8f0; overflow-x: auto; white-space: pre; max-height: 320px; overflow-y: auto; }
+  .cost-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .cost-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; }
+  .cost-value { font-size: 1.4rem; font-weight: 700; color: var(--aws-orange); }
+  .cost-label { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .tab { padding: 8px 14px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; border: 1px solid var(--border); color: var(--text-muted); }
+  .tab.active { background: var(--aws-orange); color: #000; border-color: var(--aws-orange); font-weight: 700; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .highlight-comment { color: #6a9955; }
+  .highlight-key { color: #9cdcfe; }
+  .highlight-value { color: #ce9178; }
+  .kw { color: #569cd6; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span style="font-size:1.5rem">☁️</span>
+  <h1>AWS Observability Architecture Planner</h1>
+  <span class="badge">MODULE 6.1</span>
+</div>
+
+<div class="container">
+  <div class="sidebar">
+    <div class="section-title">AWS Services in Use</div>
+    <div class="service-grid" id="serviceGrid">
+      <button class="service-btn" data-svc="ecs" onclick="toggleService(this)">ECS Fargate</button>
+      <button class="service-btn" data-svc="eks" onclick="toggleService(this)">EKS</button>
+      <button class="service-btn" data-svc="lambda" onclick="toggleService(this)">Lambda</button>
+      <button class="service-btn" data-svc="rds" onclick="toggleService(this)">RDS / Aurora</button>
+      <button class="service-btn" data-svc="sqs" onclick="toggleService(this)">SQS</button>
+      <button class="service-btn" data-svc="elasticache" onclick="toggleService(this)">ElastiCache</button>
+      <button class="service-btn" data-svc="alb" onclick="toggleService(this)">ALB</button>
+      <button class="service-btn" data-svc="apigateway" onclick="toggleService(this)">API Gateway</button>
+    </div>
+
+    <div class="section-title">Metrics Backend</div>
+    <div class="radio-group" id="backendGroup">
+      <div class="radio-item" data-val="cloudwatch" onclick="selectRadio('backend', this)">
+        <div class="radio-dot"></div>CloudWatch Only
+      </div>
+      <div class="radio-item" data-val="amp" onclick="selectRadio('backend', this)">
+        <div class="radio-dot"></div>AMP + Grafana
+      </div>
+      <div class="radio-item selected" data-val="both" onclick="selectRadio('backend', this)">
+        <div class="radio-dot" style="border-color: var(--aws-blue); background: var(--aws-blue);"></div>Both (Recommended)
+      </div>
+    </div>
+
+    <div class="section-title">Tracing</div>
+    <div class="radio-group" id="tracingGroup">
+      <div class="radio-item selected" data-val="xray" onclick="selectRadio('tracing', this)">
+        <div class="radio-dot" style="border-color: var(--aws-blue); background: var(--aws-blue);"></div>AWS X-Ray
+      </div>
+      <div class="radio-item" data-val="jaeger" onclick="selectRadio('tracing', this)">
+        <div class="radio-dot"></div>Jaeger (via ADOT)
+      </div>
+      <div class="radio-item" data-val="none" onclick="selectRadio('tracing', this)">
+        <div class="radio-dot"></div>No Tracing
+      </div>
+    </div>
+
+    <button class="generate-btn" onclick="generate()">Generate Architecture →</button>
+  </div>
+
+  <div class="main" id="mainContent">
+    <div class="empty-state">
+      <div class="icon">🗺️</div>
+      <div style="font-size:1.1rem;font-weight:600;margin-bottom:8px">Select your AWS services</div>
+      <div style="font-size:0.85rem">Choose the services you're running and your preferred observability backends, then click Generate Architecture to see your ADOT configuration and telemetry pipeline.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const state = {
+  services: new Set(),
+  backend: 'both',
+  tracing: 'xray'
+};
+
+const serviceInfo = {
+  ecs: { label: 'ECS Fargate', type: 'compute', metrics: 'awscontainerinsightreceiver', namespace: 'AWS/ECS' },
+  eks: { label: 'EKS', type: 'compute', metrics: 'awscontainerinsightreceiver', namespace: 'AWS/EKS' },
+  lambda: { label: 'Lambda', type: 'serverless', metrics: 'CloudWatch namespace', namespace: 'AWS/Lambda' },
+  rds: { label: 'RDS/Aurora', type: 'managed-db', metrics: 'Metric Streams', namespace: 'AWS/RDS' },
+  sqs: { label: 'SQS', type: 'managed-queue', metrics: 'Metric Streams', namespace: 'AWS/SQS' },
+  elasticache: { label: 'ElastiCache', type: 'managed-cache', metrics: 'Metric Streams', namespace: 'AWS/ElastiCache' },
+  alb: { label: 'ALB', type: 'managed-lb', metrics: 'Metric Streams', namespace: 'AWS/ApplicationELB' },
+  apigateway: { label: 'API Gateway', type: 'managed-api', metrics: 'Metric Streams', namespace: 'AWS/ApiGateway' }
+};
+
+function toggleService(btn) {
+  const svc = btn.dataset.svc;
+  if (state.services.has(svc)) {
+    state.services.delete(svc);
+    btn.classList.remove('selected');
+  } else {
+    state.services.add(svc);
+    btn.classList.add('selected');
+  }
+}
+
+function selectRadio(group, el) {
+  const container = el.parentElement;
+  container.querySelectorAll('.radio-item').forEach(i => {
+    i.classList.remove('selected');
+    i.querySelector('.radio-dot').style.borderColor = '';
+    i.querySelector('.radio-dot').style.background = '';
+  });
+  el.classList.add('selected');
+  el.querySelector('.radio-dot').style.borderColor = 'var(--aws-blue)';
+  el.querySelector('.radio-dot').style.background = 'var(--aws-blue)';
+  state[group] = el.dataset.val;
+}
+
+function generate() {
+  if (state.services.size === 0) {
+    alert('Please select at least one AWS service.');
+    return;
+  }
+  renderOutput();
+}
+
+function renderOutput() {
+  const svcs = [...state.services];
+  const hasCompute = svcs.some(s => ['ecs','eks','lambda'].includes(s));
+  const hasManaged = svcs.some(s => ['rds','sqs','elasticache','alb','apigateway'].includes(s));
+  const computeSvcs = svcs.filter(s => ['ecs','eks','lambda'].includes(s));
+  const managedSvcs = svcs.filter(s => ['rds','sqs','elasticache','alb','apigateway'].includes(s));
+
+  const adotConfig = generateADOTConfig(svcs, hasCompute, hasManaged);
+  const costEstimate = estimateCost(svcs);
+
+  document.getElementById('mainContent').innerHTML = `
+    <div style="margin-bottom:16px">
+      <div style="font-size:1rem;font-weight:600;color:var(--aws-orange)">Your AWS Observability Architecture</div>
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">${svcs.length} service${svcs.length > 1 ? 's' : ''} selected · Backend: ${state.backend === 'both' ? 'CloudWatch + AMP' : state.backend === 'amp' ? 'AMP + Grafana' : 'CloudWatch Only'} · Tracing: ${state.tracing}</div>
+    </div>
+
+    <div class="diagram-box">
+      <div class="diagram-title">Telemetry Pipeline</div>
+      <div class="pipeline">
+        ${computeSvcs.length ? `
+        <div class="pipeline-row">
+          <div class="fan-out">${computeSvcs.map(s => `<div class="pipeline-node node-service">${serviceInfo[s].label}</div>`).join('')}</div>
+          <div class="arrow">→</div>
+          <div class="pipeline-node node-collector">ADOT Collector</div>
+          <div class="arrow">→</div>
+          <div class="fan-out">
+            ${state.backend === 'cloudwatch' || state.backend === 'both' ? '<div class="pipeline-node node-backend">CloudWatch Metrics</div>' : ''}
+            ${state.backend === 'amp' || state.backend === 'both' ? '<div class="pipeline-node node-backend">Amazon Managed Prometheus</div>' : ''}
+            ${state.tracing !== 'none' ? `<div class="pipeline-node node-backend">${state.tracing === 'xray' ? 'AWS X-Ray' : 'Jaeger (via OTLP)'}</div>` : ''}
+          </div>
+        </div>` : ''}
+        ${managedSvcs.length ? `
+        <div class="pipeline-row" style="margin-top:${computeSvcs.length ? '12px' : '0'}">
+          <div class="fan-out">${managedSvcs.map(s => `<div class="pipeline-node node-managed">${serviceInfo[s].label}</div>`).join('')}</div>
+          <div class="arrow">→</div>
+          <div class="pipeline-node node-collector">CloudWatch Metrics</div>
+          ${state.backend === 'amp' || state.backend === 'both' ? `<div class="arrow">→</div><div class="pipeline-node node-collector">Metric Streams</div><div class="arrow">→</div><div class="pipeline-node node-backend">AMP (remote_write)</div>` : ''}
+        </div>` : ''}
+        ${state.backend === 'amp' || state.backend === 'both' ? `
+        <div class="pipeline-row" style="margin-top:12px">
+          <div class="pipeline-node node-backend">Amazon Managed Prometheus</div>
+          <div class="arrow">→</div>
+          <div class="pipeline-node node-service">Grafana Dashboards</div>
+          <div style="color:var(--text-muted);font-size:0.75rem;margin-left:8px">(same PromQL from Module 1)</div>
+        </div>` : ''}
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('config', this)">ADOT Config</div>
+      ${managedSvcs.length ? '<div class="tab" onclick="switchTab(\'streams\', this)">Metric Streams</div>' : ''}
+      <div class="tab" onclick="switchTab('cost', this)">Cost Estimate</div>
+    </div>
+
+    <div id="tab-config" class="tab-content active">
+      <div class="diagram-box" style="padding:0">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-size:0.75rem;color:var(--text-muted);font-weight:600">adot-collector-config.yaml</div>
+        <pre class="code-block" style="border:none;border-radius:0 0 10px 10px">${adotConfig}</pre>
+      </div>
+    </div>
+
+    ${managedSvcs.length ? `
+    <div id="tab-streams" class="tab-content">
+      <div class="diagram-box" style="padding:0">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-size:0.75rem;color:var(--text-muted);font-weight:600">CloudWatch Metric Streams → Kinesis → AMP</div>
+        <pre class="code-block" style="border:none;border-radius:0 0 10px 10px">${generateMetricStreamsConfig(managedSvcs)}</pre>
+      </div>
+    </div>` : ''}
+
+    <div id="tab-cost" class="tab-content">
+      <div class="cost-grid">
+        ${costEstimate.map(c => `
+        <div class="cost-card">
+          <div class="cost-value">$${c.cost}</div>
+          <div class="cost-label">${c.label}</div>
+        </div>`).join('')}
+      </div>
+      <div style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:0.75rem;color:var(--text-muted)">
+        💡 Cost estimates are approximate and based on AWS pricing for us-east-1. Actual costs vary by usage volume, data retention, and region.
+      </div>
+    </div>
+  `;
+}
+
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+function generateADOTConfig(svcs, hasCompute, hasManaged) {
+  const hasEcsEks = svcs.some(s => ['ecs','eks'].includes(s));
+  const backendCloudWatch = state.backend === 'cloudwatch' || state.backend === 'both';
+  const backendAMP = state.backend === 'amp' || state.backend === 'both';
+  const useXRay = state.tracing === 'xray';
+
+  return `receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318${hasEcsEks ? `
+  awscontainerinsightreceiver: {} # ECS/EKS container metrics` : ''}
+
+processors:
+  batch: {}
+  resourcedetection:
+    detectors: [env${svcs.includes('ecs') ? ', ecs' : ''}${svcs.includes('eks') ? ', eks' : ''}, ec2]
+    # Adds: cluster, task_definition, container_name labels
+
+exporters:${backendCloudWatch ? `
+  awsemf:
+    region: us-east-1
+    namespace: SREMasterclass/App
+    log_group_name: /sre-masterclass/metrics
+    dimension_rollup_option: NoDimensionRollup` : ''}${backendAMP ? `
+  prometheusremotewrite:
+    endpoint: https://<amp-workspace>.aps.us-east-1.amazonaws.com/api/v1/remote_write
+    auth:
+      authenticator: sigv4auth
+    # Your Grafana dashboards from Module 1 work unchanged` : ''}${useXRay ? `
+  awsxray:
+    region: us-east-1
+    indexed_attributes:
+      - service.name
+      - deployment.environment` : ''}${backendAMP ? `
+
+extensions:
+  sigv4auth:
+    region: us-east-1
+    service: aps` : ''}
+
+service:${backendAMP ? `
+  extensions: [sigv4auth]` : ''}
+  pipelines:
+    metrics:
+      receivers: [otlp${hasEcsEks ? ', awscontainerinsightreceiver' : ''}]
+      processors: [resourcedetection, batch]
+      exporters: [${[backendCloudWatch ? 'awsemf' : '', backendAMP ? 'prometheusremotewrite' : ''].filter(Boolean).join(', ')}]${useXRay ? `
+    traces:
+      receivers: [otlp]
+      processors: [resourcedetection, batch]
+      exporters: [awsxray]` : ''}`;
+}
+
+function generateMetricStreamsConfig(managedSvcs) {
+  const namespaces = managedSvcs.map(s => serviceInfo[s].namespace);
+  return `# CloudWatch Metric Streams → Kinesis Firehose → AMP
+# Bridges managed services (no OTLP endpoint) into your Prometheus stack
+
+resource "aws_cloudwatch_metric_stream" "sre_masterclass" {
+  name          = "sre-masterclass-metric-stream"
+  role_arn      = aws_iam_role.metric_stream.arn
+  firehose_arn  = aws_kinesis_firehose_delivery_stream.to_amp.arn
+  output_format = "opentelemetry0.7"
+
+  # Include only relevant namespaces to control cost
+  include_filter {
+    namespace = "${namespaces.join('"\n  }\n  include_filter {\n    namespace = "')}"
+  }
+}
+
+# Cost: ~$0.003 per 1,000 metric updates
+# Latency: ~2-3 minutes (use CloudWatch Alarms for real-time alerting)
+
+# Resulting Prometheus metrics in Grafana:
+${managedSvcs.map(s => `# aws_${s.replace('apigateway','apigateway').replace('elasticache','elasticache')}_* (${serviceInfo[s].namespace})`).join('\n')}`;
+}
+
+function estimateCost(svcs) {
+  const costs = [
+    { label: 'Custom CloudWatch Metrics/mo', cost: svcs.length <= 3 ? '3-9' : '10-25' },
+    { label: 'X-Ray Traces (1M traces)', cost: state.tracing !== 'none' ? '5.00' : '0' },
+    { label: 'AMP Ingestion (10M samples)', cost: (state.backend === 'amp' || state.backend === 'both') ? '9.00' : '0' },
+  ];
+  if (svcs.some(s => ['rds','sqs','elasticache','alb','apigateway'].includes(s))) {
+    costs.push({ label: 'Metric Streams (1M updates)', cost: '3.00' });
+  }
+  return costs;
+}
+</script>
+</body>
+</html>

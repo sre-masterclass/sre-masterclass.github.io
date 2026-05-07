@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SSM Automation Runbook Chain — Module 6.6</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif; color: #e2e8f0; }
+  .diagram { max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 1.1rem; color: #FF9900; margin-bottom: 4px; }
+  .subtitle { font-size: 0.8rem; color: #94a3b8; margin-bottom: 24px; }
+  .chain { display: flex; flex-direction: column; gap: 4px; }
+  .step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; }
+  .step-circle { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; flex-shrink: 0; margin-top: 1px; }
+  .step-body { flex: 1; }
+  .step-name { font-size: 0.82rem; font-weight: 700; margin-bottom: 3px; }
+  .step-detail { font-size: 0.72rem; color: #94a3b8; line-height: 1.5; }
+  .step-code { font-family: monospace; font-size: 0.68rem; background: #232F3E; padding: 4px 8px; border-radius: 3px; display: inline-block; margin-top: 4px; color: #e2e8f0; }
+  .step-module { font-size: 0.68rem; color: #475569; margin-top: 4px; font-style: italic; }
+  .arrow { text-align: center; color: #334155; font-size: 0.85rem; margin: 2px 0; }
+  .branch-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
+  .branch-option { padding: 10px 12px; border-radius: 6px; font-size: 0.75rem; }
+  .branch-auto { background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.3); }
+  .branch-page { background: rgba(234,179,8,0.08); border: 1px solid rgba(234,179,8,0.3); }
+  .branch-title { font-weight: 700; font-size: 0.72rem; text-transform: uppercase; margin-bottom: 4px; }
+  .module-map { margin-top: 16px; background: rgba(255,255,255,0.02); border: 1px dashed #334155; border-radius: 8px; padding: 12px 14px; }
+  .mm-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 8px; }
+  .mm-row { display: flex; gap: 12px; font-size: 0.75rem; padding: 4px 0; border-top: 1px solid rgba(255,255,255,0.03); }
+  .mm-row:first-child { border-top: none; }
+  .mm-module { color: #94a3b8; min-width: 180px; }
+  .mm-aws { color: #FF9900; }
+</style>
+</head>
+<body>
+<div class="diagram">
+  <h2>🔄 SSM Automation Runbook Chain — Incident Auto-Remediation</h2>
+  <div class="subtitle">Module 6.6 · Module 4.2 incident lifecycle automated: CloudWatch Alarm → EventBridge → SSM → remediate → notify</div>
+
+  <div class="chain">
+    <div class="step">
+      <div class="step-circle" style="background:rgba(239,68,68,0.2);color:#ef4444">🔔</div>
+      <div class="step-body">
+        <div class="step-name" style="color:#ef4444">Trigger: CloudWatch Composite Alarm → ALARM</div>
+        <div class="step-detail">checkout-slo-burn-composite fires (fast or slow burn) · OpsCenter OpsItem auto-created · EventBridge rule matches alarm state change</div>
+        <div class="step-code">source: "aws.cloudwatch" · detail-type: "CloudWatch Alarm State Change" · state: "ALARM"</div>
+        <div class="step-module">→ Module 4.1: Alert detection · Module 4.2: Triage begins</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="step">
+      <div class="step-circle" style="background:rgba(255,153,0,0.2);color:#FF9900">1</div>
+      <div class="step-body">
+        <div class="step-name" style="color:#FF9900">SSM Step: CheckCurrentErrorRate</div>
+        <div class="step-detail">aws:executeAwsApi → cloudwatch.GetMetricStatistics · Confirms alarm is still valid (not transient) · Outputs ErrorCount</div>
+        <div class="step-code">action: aws:executeAwsApi · Service: cloudwatch · Api: GetMetricStatistics</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="step">
+      <div class="step-circle" style="background:rgba(96,165,250,0.2);color:#60a5fa">2</div>
+      <div class="step-body">
+        <div class="step-name" style="color:#60a5fa">SSM Step: DecideAction (aws:branch)</div>
+        <div class="step-detail">NumericGreater: 100 → ForceNewDeployment · NumericGreater: 50 → PageOnCall · Default → LogAndExit</div>
+        <div class="step-code">action: aws:branch · NumericGreater comparator</div>
+        <div class="step-module">→ Module 4.2: Triage logic — automated decision tree</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="branch-box">
+      <div class="branch-option branch-auto">
+        <div class="branch-title" style="color:#22c55e">Auto-Remediation Path (>100 errors)</div>
+        <div style="font-size:0.72rem;color:#94a3b8">aws:executeAwsApi → ecs.UpdateService(forceNewDeployment=true) · Restarts all tasks · Resolves: memory leaks, connection pool exhaustion, corrupted state</div>
+      </div>
+      <div class="branch-option branch-page">
+        <div class="branch-title" style="color:#eab308">Page On-Call Path (50–100 errors)</div>
+        <div style="font-size:0.72rem;color:#94a3b8">aws:executeAwsApi → sns.Publish(OnCallTopic) · Message includes: alarm name, error count, X-Ray trace link, runbook URL</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="step">
+      <div class="step-circle" style="background:rgba(34,197,94,0.2);color:#22c55e">4</div>
+      <div class="step-body">
+        <div class="step-name" style="color:#22c55e">SSM Step: NotifySlack + Update OpsItem</div>
+        <div class="step-detail">SNS → Slack webhook: "Auto-remediation attempted. ECS forced new deployment." · OpsCenter OpsItem status updated to Resolved (if auto-remediated)</div>
+        <div class="step-module">→ Module 4.2: Post-incident notification · transparency for on-call team</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="module-map">
+    <div class="mm-title">Module 4.2 Incident Lifecycle → AWS Automation</div>
+    <div class="mm-row"><div class="mm-module">Detect (monitoring alert)</div><div class="mm-aws">CloudWatch Composite Alarm → ALARM state</div></div>
+    <div class="mm-row"><div class="mm-module">Triage (incident triage)</div><div class="mm-aws">SSM OpsCenter OpsItem + X-Ray Service Map</div></div>
+    <div class="mm-row"><div class="mm-module">Remediate (runbook execution)</div><div class="mm-aws">SSM Automation document (executable runbook)</div></div>
+    <div class="mm-row"><div class="mm-module">Communicate (notify team)</div><div class="mm-aws">SNS → Slack/PagerDuty with context pre-populated</div></div>
+    <div class="mm-row"><div class="mm-module">Postmortem (action items)</div><div class="mm-aws">OpsCenter OpsItem → linked action items + Lambda → Jira/GitHub</div></div>
+  </div>
+</div>
+</body>
+</html>

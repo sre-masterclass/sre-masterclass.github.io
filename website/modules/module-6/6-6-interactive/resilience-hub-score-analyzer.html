@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resilience Hub Score Analyzer — Module 6.6</title>
+<style>
+  :root { --aws-orange:#FF9900; --aws-dark:#232F3E; --bg:#0f172a; --surface:#1e293b; --surface2:#263345; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --green:#22c55e; --yellow:#eab308; --red:#ef4444; --blue:#60a5fa; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .header { background: var(--aws-dark); padding: 14px 24px; border-bottom: 2px solid var(--aws-orange); display: flex; align-items: center; gap: 10px; }
+  .badge { background: var(--aws-orange); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 52px); }
+  .config { background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+  .main { padding: 20px; overflow-y: auto; }
+  .lbl { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aws-orange); margin: 16px 0 8px; }
+  .lbl:first-child { margin-top: 0; }
+  select { width: 100%; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; outline: none; }
+  .analyze-btn { width: 100%; margin-top: 20px; padding: 12px; background: var(--aws-orange); color: #000; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .score-ring { width: 160px; height: 160px; margin: 0 auto 20px; position: relative; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  .score-num { font-size: 2.4rem; font-weight: 800; }
+  .score-lbl { font-size: 0.7rem; color: var(--muted); }
+  .disruption-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .disruption-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .disruption-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .rto-value { font-size: 1.3rem; font-weight: 700; }
+  .rto-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .rec-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+  .rec-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .rec-badge { padding: 3px 8px; border-radius: 4px; font-size: 0.68rem; font-weight: 700; white-space: nowrap; min-width: 70px; text-align: center; }
+  .badge-critical { background: rgba(239,68,68,0.15); border: 1px solid var(--red); color: var(--red); }
+  .badge-high { background: rgba(234,179,8,0.15); border: 1px solid var(--yellow); color: var(--yellow); }
+  .badge-medium { background: rgba(96,165,250,0.15); border: 1px solid var(--blue); color: var(--blue); }
+  .rec-content { flex: 1; }
+  .rec-title { font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; }
+  .rec-detail { font-size: 0.72rem; color: var(--muted); }
+  .score-delta { font-size: 0.75rem; color: var(--green); font-weight: 600; }
+  .pillar-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
+  .pillar-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface2); border-radius: 8px; }
+  .pillar-lbl { font-size: 0.75rem; flex: 1; }
+  .pillar-bar-track { width: 80px; height: 6px; background: var(--border); border-radius: 3px; }
+  .pillar-bar-fill { height: 100%; border-radius: 3px; }
+  .pillar-pct { font-size: 0.72rem; font-weight: 700; min-width: 35px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span>🏆</span>
+  <h1>Resilience Hub Score Analyzer</h1>
+  <span class="badge">MODULE 6.6</span>
+</div>
+<div class="layout">
+  <div class="config">
+    <div class="lbl">Compute Layer</div>
+    <select id="compute">
+      <option value="single-ec2">Single EC2 Instance (Single AZ)</option>
+      <option value="multi-ec2">Multi-AZ EC2 + ASG</option>
+      <option value="ecs-single">ECS Fargate (Single AZ)</option>
+      <option value="ecs-multi" selected>ECS Fargate (Multi-AZ)</option>
+      <option value="eks">Amazon EKS (Multi-AZ)</option>
+    </select>
+
+    <div class="lbl">Database Layer</div>
+    <select id="database">
+      <option value="none">No Database</option>
+      <option value="rds-single">RDS Single-AZ</option>
+      <option value="rds-multi" selected>RDS Multi-AZ</option>
+      <option value="aurora">Aurora (Multi-AZ)</option>
+      <option value="aurora-global">Aurora Global Database</option>
+    </select>
+
+    <div class="lbl">Load Balancing</div>
+    <select id="loadbalancer">
+      <option value="none">No Load Balancer</option>
+      <option value="alb-single">ALB (Single AZ)</option>
+      <option value="alb-multi" selected>ALB (Multi-AZ, default)</option>
+    </select>
+
+    <div class="lbl">Recovery Automation</div>
+    <select id="automation">
+      <option value="none">None (manual)</option>
+      <option value="asg">Auto Scaling only</option>
+      <option value="ssm" selected>ASG + SSM Runbooks</option>
+      <option value="full">Full automation (CodeDeploy + SSM + EventBridge)</option>
+    </select>
+
+    <div class="lbl">Chaos Testing Frequency</div>
+    <select id="chaos">
+      <option value="never">Never tested</option>
+      <option value="annual">Annual GameDay</option>
+      <option value="monthly" selected>Monthly FIS experiments</option>
+      <option value="continuous">Continuous (every deployment)</option>
+    </select>
+
+    <button class="analyze-btn" onclick="analyze()">Run Resilience Assessment →</button>
+  </div>
+
+  <div class="main" id="mainContent">
+    <div style="text-align:center;padding:60px;color:var(--muted)">
+      <div style="font-size:2.5rem;margin-bottom:16px">🏆</div>
+      <div style="font-size:1rem;font-weight:600;margin-bottom:8px">Configure your architecture</div>
+      <div style="font-size:0.82rem">Select your current AWS architecture components, then run the assessment to see a simulated AWS Resilience Hub score with prioritized recommendations.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const scores = {
+  compute: { 'single-ec2': 10, 'multi-ec2': 25, 'ecs-single': 15, 'ecs-multi': 30, 'eks': 32 },
+  database: { 'none': 0, 'rds-single': 5, 'rds-multi': 15, 'aurora': 18, 'aurora-global': 22 },
+  loadbalancer: { 'none': 0, 'alb-single': 5, 'alb-multi': 12 },
+  automation: { 'none': 0, 'asg': 5, 'ssm': 12, 'full': 18 },
+  chaos: { 'never': 0, 'annual': 3, 'monthly': 8, 'continuous': 16 }
+};
+
+const rtoCombined = {
+  'single-ec2+none': { sw: '15+ min', az: 'None', region: 'None' },
+  'multi-ec2+rds-multi': { sw: '5 min', az: '90s', region: '5+ min' },
+  'ecs-multi+rds-multi': { sw: '3 min', az: '90s', region: '5+ min' },
+  'ecs-multi+aurora': { sw: '2 min', az: '30s', region: '5+ min' },
+  'eks+aurora-global': { sw: '2 min', az: '30s', region: '60s' },
+};
+
+function analyze() {
+  const compute = document.getElementById('compute').value;
+  const database = document.getElementById('database').value;
+  const lb = document.getElementById('loadbalancer').value;
+  const automation = document.getElementById('automation').value;
+  const chaos = document.getElementById('chaos').value;
+
+  const total = (scores.compute[compute] || 0) + (scores.database[database] || 0) +
+                (scores.loadbalancer[lb] || 0) + (scores.automation[automation] || 0) +
+                (scores.chaos[chaos] || 0);
+
+  const scoreColor = total >= 70 ? 'var(--green)' : total >= 45 ? 'var(--yellow)' : 'var(--red)';
+  const scoreGrade = total >= 70 ? 'RESILIENT' : total >= 45 ? 'IMPROVING' : 'AT RISK';
+
+  const key = `${compute}+${database}`;
+  const rto = rtoCombined[key] || { sw: '10+ min', az: 'N/A', region: 'N/A' };
+
+  const recs = generateRecommendations(compute, database, lb, automation, chaos, total);
+
+  const pillarScores = {
+    'Compute Redundancy': Math.min(100, (scores.compute[compute] / 32) * 100),
+    'Database Resilience': Math.min(100, (scores.database[database] / 22) * 100),
+    'Traffic Management': Math.min(100, (scores.loadbalancer[lb] / 12) * 100),
+    'Recovery Automation': Math.min(100, (scores.automation[automation] / 18) * 100),
+    'Chaos Validation': Math.min(100, (scores.chaos[chaos] / 16) * 100),
+  };
+
+  const circumference = 2 * Math.PI * 60;
+  const dashoffset = circumference * (1 - total / 100);
+
+  document.getElementById('mainContent').innerHTML = `
+    <div style="display:grid;grid-template-columns:200px 1fr;gap:20px;margin-bottom:24px;align-items:center">
+      <div>
+        <div class="score-ring">
+          <svg width="160" height="160" viewBox="0 0 160 160">
+            <circle cx="80" cy="80" r="60" fill="none" stroke="var(--border)" stroke-width="12"/>
+            <circle cx="80" cy="80" r="60" fill="none" stroke="${scoreColor}" stroke-width="12"
+              stroke-dasharray="${circumference}" stroke-dashoffset="${dashoffset}"
+              stroke-linecap="round" style="transition:stroke-dashoffset 1s ease"/>
+          </svg>
+          <div class="score-text">
+            <div class="score-num" style="color:${scoreColor}">${total}</div>
+            <div class="score-lbl">/ 100</div>
+          </div>
+        </div>
+        <div style="text-align:center;font-weight:700;font-size:0.85rem;color:${scoreColor}">${scoreGrade}</div>
+      </div>
+      <div>
+        <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Well-Architected Pillar Coverage</div>
+        ${Object.entries(pillarScores).map(([k, v]) => `
+        <div class="pillar-row" style="margin-bottom:6px">
+          <div class="pillar-lbl">${k}</div>
+          <div class="pillar-bar-track"><div class="pillar-bar-fill" style="width:${v}%;background:${v >= 70 ? 'var(--green)' : v >= 40 ? 'var(--yellow)' : 'var(--red)'}"></div></div>
+          <div class="pillar-pct" style="color:${v >= 70 ? 'var(--green)' : v >= 40 ? 'var(--yellow)' : 'var(--red)'}">${v.toFixed(0)}%</div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Recovery Time Objectives (Simulated)</div>
+    <div class="disruption-grid">
+      <div class="disruption-card">
+        <div class="disruption-title">Software Disruption</div>
+        <div class="rto-value" style="color:${rto.sw === '2 min' || rto.sw === '3 min' ? 'var(--green)' : rto.sw.includes('5') ? 'var(--yellow)' : 'var(--red)'}">${rto.sw}</div>
+        <div class="rto-lbl">RTO (app failure, restart)</div>
+      </div>
+      <div class="disruption-card">
+        <div class="disruption-title">AZ Disruption</div>
+        <div class="rto-value" style="color:${rto.az === 'None' ? 'var(--red)' : rto.az.includes('30') ? 'var(--green)' : 'var(--yellow)'}">${rto.az}</div>
+        <div class="rto-lbl">RTO (availability zone failure)</div>
+      </div>
+      <div class="disruption-card">
+        <div class="disruption-title">Regional Disruption</div>
+        <div class="rto-value" style="color:${rto.region === 'None' ? 'var(--red)' : rto.region === '60s' ? 'var(--green)' : 'var(--yellow)'}">${rto.region}</div>
+        <div class="rto-lbl">RTO (region-level event)</div>
+      </div>
+    </div>
+
+    <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Top Recommendations (Ranked by Score Impact)</div>
+    <div class="rec-list">
+      ${recs.map(r => `
+      <div class="rec-item">
+        <div class="rec-badge badge-${r.severity}">${r.severity.toUpperCase()}</div>
+        <div class="rec-content">
+          <div class="rec-title">${r.title} <span class="score-delta">+${r.delta} pts</span></div>
+          <div class="rec-detail">${r.detail}</div>
+        </div>
+      </div>`).join('')}
+    </div>
+
+    <div style="padding:12px;background:rgba(96,165,250,0.08);border:1px solid rgba(96,165,250,0.25);border-radius:8px;font-size:0.75rem;color:var(--blue);margin-top:8px">
+      💡 <strong>Module 6 connection:</strong> Each recommendation maps to a specific lesson — compute redundancy (6.3), recovery automation (6.6), chaos testing (6.4), deployment patterns (6.5). A Resilience Score ≥ 70 indicates readiness for production SLO commitments.
+    </div>
+  `;
+}
+
+function generateRecommendations(compute, database, lb, automation, chaos, currentScore) {
+  const recs = [];
+  if (compute === 'single-ec2' || compute === 'ecs-single') recs.push({ severity: 'critical', title: 'Deploy compute across multiple AZs', delta: 20, detail: 'Implement Multi-AZ ECS Fargate or EC2 ASG spanning 2+ AZs. Eliminates single AZ as failure domain. (Lesson 6.3)' });
+  if (database === 'none' || database === 'rds-single') recs.push({ severity: 'critical', title: 'Enable RDS Multi-AZ or migrate to Aurora', delta: 13, detail: 'Single-AZ RDS is a reliability bottleneck. Enable Multi-AZ standby for automatic failover in 60-120s. (Lesson 6.3)' });
+  if (lb === 'none' || lb === 'alb-single') recs.push({ severity: 'high', title: 'Configure ALB with Multi-AZ target groups', delta: 7, detail: 'ALB with Multi-AZ distributes traffic and removes unhealthy targets. Add /health/ready readiness probes. (Lesson 6.3)' });
+  if (automation === 'none' || automation === 'asg') recs.push({ severity: 'high', title: 'Implement SSM Automation runbooks', delta: 6, detail: 'Replace manual incident response with executable runbooks. Wire CloudWatch alarms to EventBridge → SSM. (Lesson 6.6)' });
+  if (chaos === 'never' || chaos === 'annual') recs.push({ severity: 'medium', title: 'Increase chaos testing frequency with FIS', delta: 5, detail: 'Annual GameDays provide insufficient resilience confidence. Run monthly FIS experiments with stop conditions. (Lesson 6.4)' });
+  if (database !== 'aurora-global') recs.push({ severity: 'medium', title: 'Consider Aurora Global Database for regional resilience', delta: 4, detail: 'Aurora Global provides <1s RPO across regions. Required for 99.99%+ SLO targets with multi-region requirements. (Lesson 6.3)' });
+
+  return recs.slice(0, 5);
+}
+</script>
+</body>
+</html>

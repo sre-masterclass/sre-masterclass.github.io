@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AWS Observability Stack — Five Layers</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif; color: #e2e8f0; }
+  .diagram { max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 1.1rem; color: #FF9900; margin-bottom: 4px; }
+  .subtitle { font-size: 0.8rem; color: #94a3b8; margin-bottom: 24px; }
+  .layers { display: flex; flex-direction: column; gap: 4px; }
+  .layer { display: grid; grid-template-columns: 160px 1fr 220px; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 8px; border: 1px solid; }
+  .l1 { background: rgba(255,153,0,0.08); border-color: rgba(255,153,0,0.4); }
+  .l2 { background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.35); }
+  .l3 { background: rgba(96,165,250,0.08); border-color: rgba(96,165,250,0.35); }
+  .l4 { background: rgba(168,85,247,0.08); border-color: rgba(168,85,247,0.35); }
+  .l5 { background: rgba(20,184,166,0.08); border-color: rgba(20,184,166,0.35); }
+  .layer-num { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; }
+  .layer-name { font-size: 1rem; font-weight: 700; margin-top: 2px; }
+  .layer-service { font-size: 0.75rem; color: #94a3b8; margin-top: 3px; font-family: monospace; }
+  .layer-center { text-align: center; }
+  .aws-badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; background: rgba(255,153,0,0.15); border: 1px solid rgba(255,153,0,0.5); color: #FF9900; margin: 2px; }
+  .module-ref { font-size: 0.72rem; color: #475569; text-align: right; font-style: italic; }
+  .arrow-section { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 20px 0; padding: 14px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px dashed #334155; flex-wrap: wrap; }
+  .flow-node { padding: 8px 12px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; text-align: center; }
+  .flow-app { background: rgba(34,197,94,0.15); border: 1px solid #22c55e; color: #22c55e; }
+  .flow-adot { background: rgba(255,153,0,0.15); border: 1px solid #FF9900; color: #FF9900; }
+  .flow-cw { background: rgba(96,165,250,0.15); border: 1px solid #60a5fa; color: #60a5fa; }
+  .flow-amp { background: rgba(168,85,247,0.15); border: 1px solid #a855f7; color: #a855f7; }
+  .flow-grafana { background: rgba(234,179,8,0.15); border: 1px solid #eab308; color: #eab308; }
+  .flow-arrow { color: #475569; font-size: 1rem; }
+  .legend-note { font-size: 0.72rem; color: #94a3b8; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="diagram">
+  <h2>☁️ AWS Observability Stack — Five Layers</h2>
+  <div class="subtitle">Module 6.1 · Maps to Module 1 monitoring taxonomy: metrics / logs / traces / synthetics / profiling</div>
+
+  <div class="layers">
+    <div class="layer l1">
+      <div>
+        <div class="layer-num">Layer 1</div>
+        <div class="layer-name" style="color:#FF9900">Metrics</div>
+        <div class="layer-service">→ Module 1.1 (USE/RED)</div>
+      </div>
+      <div class="layer-center">
+        <span class="aws-badge">CloudWatch Metrics</span>
+        <span class="aws-badge">Custom Metrics</span>
+        <span class="aws-badge">Amazon Managed Prometheus</span>
+      </div>
+      <div class="module-ref">Push model (vs Prometheus scrape)<br>RED + USE methodology</div>
+    </div>
+
+    <div class="layer l2">
+      <div>
+        <div class="layer-num">Layer 2</div>
+        <div class="layer-name" style="color:#22c55e">Logs</div>
+        <div class="layer-service">→ Module 1.2 (Instrumentation)</div>
+      </div>
+      <div class="layer-center">
+        <span class="aws-badge" style="border-color:#22c55e;color:#22c55e;background:rgba(34,197,94,0.1)">CloudWatch Logs</span>
+        <span class="aws-badge" style="border-color:#22c55e;color:#22c55e;background:rgba(34,197,94,0.1)">Logs Insights</span>
+      </div>
+      <div class="module-ref">LogQL equivalent: Logs Insights<br>Log-based SLI extraction</div>
+    </div>
+
+    <div class="layer l3">
+      <div>
+        <div class="layer-num">Layer 3</div>
+        <div class="layer-name" style="color:#60a5fa">Traces</div>
+        <div class="layer-service">→ Module 1.3 (White-Box)</div>
+      </div>
+      <div class="layer-center">
+        <span class="aws-badge" style="border-color:#60a5fa;color:#60a5fa;background:rgba(96,165,250,0.1)">AWS X-Ray</span>
+        <span class="aws-badge" style="border-color:#60a5fa;color:#60a5fa;background:rgba(96,165,250,0.1)">ADOT → X-Ray</span>
+      </div>
+      <div class="module-ref">Cross-service call graph<br>AWS SDK calls included</div>
+    </div>
+
+    <div class="layer l4">
+      <div>
+        <div class="layer-num">Layer 4</div>
+        <div class="layer-name" style="color:#a855f7">Synthetics</div>
+        <div class="layer-service">→ Module 1.3 (Black-Box)</div>
+      </div>
+      <div class="layer-center">
+        <span class="aws-badge" style="border-color:#a855f7;color:#a855f7;background:rgba(168,85,247,0.1)">CloudWatch Synthetics</span>
+        <span class="aws-badge" style="border-color:#a855f7;color:#a855f7;background:rgba(168,85,247,0.1)">Canary Scripts</span>
+      </div>
+      <div class="module-ref">Heartbeat + API + GUI canaries<br>Runs inside VPC</div>
+    </div>
+
+    <div class="layer l5">
+      <div>
+        <div class="layer-num">Layer 5</div>
+        <div class="layer-name" style="color:#14b8a6">Profiling</div>
+        <div class="layer-service">→ Module 1.2 (Deep White-Box)</div>
+      </div>
+      <div class="layer-center">
+        <span class="aws-badge" style="border-color:#14b8a6;color:#14b8a6;background:rgba(20,184,166,0.1)">CodeGuru Profiler</span>
+      </div>
+      <div class="module-ref">CPU flame graphs<br>Memory heap analysis</div>
+    </div>
+  </div>
+
+  <div style="margin-top:24px;font-size:0.75rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px">ADOT Fan-Out Pipeline</div>
+  <div class="arrow-section">
+    <div class="flow-node flow-app">Your Service<br>(OTLP)</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node flow-adot">ADOT<br>Collector</div>
+    <div class="flow-arrow">→</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="flow-node flow-cw">CloudWatch<br>(Alarms)</div>
+      <div class="flow-node flow-amp">AMP<br>(PromQL)</div>
+      <div class="flow-node" style="background:rgba(96,165,250,0.1);border:1px solid #60a5fa;color:#60a5fa;">X-Ray<br>(Traces)</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node flow-grafana">Grafana<br>(Module 1 dashboards)</div>
+  </div>
+  <div class="legend-note">CloudWatch is a telemetry bus — not just a monitoring tool. Same Grafana dashboards from Module 1 work via AMP remote_read.</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Multi-AZ Reliability Architecture</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif; color: #e2e8f0; }
+  .diagram { max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 1.1rem; color: #FF9900; margin-bottom: 4px; }
+  .subtitle { font-size: 0.8rem; color: #94a3b8; margin-bottom: 24px; }
+  .region-box { border: 2px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .region-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 12px; }
+  .alb-bar { background: rgba(255,153,0,0.12); border: 1px solid rgba(255,153,0,0.4); border-radius: 8px; padding: 10px 16px; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .alb-label { font-size: 0.8rem; font-weight: 700; color: #FF9900; }
+  .alb-detail { font-size: 0.72rem; color: #94a3b8; margin-left: auto; }
+  .az-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .az-col { border: 1.5px solid #22c55e; border-radius: 10px; padding: 12px; }
+  .az-title { font-size: 0.72rem; font-weight: 700; color: #22c55e; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .service-chip { display: block; padding: 7px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; margin-bottom: 6px; border: 1px solid; }
+  .chip-app { background: rgba(34,197,94,0.1); border-color: #22c55e; color: #22c55e; }
+  .chip-db-primary { background: rgba(96,165,250,0.1); border-color: #60a5fa; color: #60a5fa; }
+  .chip-db-standby { background: rgba(96,165,250,0.05); border-color: #3b82f6; color: #3b82f6; }
+  .arrow { text-align: center; color: #475569; margin: 8px 0; font-size: 1.1rem; }
+  .math-box { background: rgba(255,153,0,0.05); border: 1px solid rgba(255,153,0,0.2); border-radius: 8px; padding: 12px 16px; margin-top: 16px; font-size: 0.78rem; line-height: 1.7; }
+  .math-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #FF9900; margin-bottom: 8px; }
+  .math-row { display: flex; gap: 8px; }
+  .math-label { color: #94a3b8; min-width: 220px; }
+  .math-value { color: #22c55e; font-weight: 700; font-family: monospace; }
+  .math-fail { color: #ef4444; }
+  .route53-box { border: 1px dashed #334155; border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.75rem; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="diagram">
+  <h2>🏗️ Multi-AZ Reliability Architecture</h2>
+  <div class="subtitle">Module 6.3 · Architecture determines your SLO ceiling — multi-AZ is a mathematical requirement, not a best practice</div>
+
+  <div class="region-box">
+    <div class="region-title">AWS Region: us-east-1 (Primary)</div>
+
+    <div class="alb-bar">
+      <div>🔀</div>
+      <div>
+        <div class="alb-label">Application Load Balancer</div>
+        <div style="font-size:0.7rem;color:#94a3b8;margin-top:2px">Health check: /health/ready · Interval: 15s · Unhealthy threshold: 3 (45s detection)</div>
+      </div>
+      <div class="alb-detail">Route 53 → ALB</div>
+    </div>
+
+    <div class="az-grid">
+      <div class="az-col">
+        <div class="az-title">✅ AZ-1 (us-east-1a)</div>
+        <span class="service-chip chip-app">Checkout Service (2 ECS tasks)</span>
+        <span class="service-chip chip-app">Payment Service (2 ECS tasks)</span>
+        <span class="service-chip chip-db-primary">RDS Aurora Primary ✍️</span>
+      </div>
+      <div class="az-col">
+        <div class="az-title">✅ AZ-2 (us-east-1b)</div>
+        <span class="service-chip chip-app">Checkout Service (2 ECS tasks)</span>
+        <span class="service-chip chip-app">Payment Service (2 ECS tasks)</span>
+        <span class="service-chip chip-db-standby">RDS Aurora Replica 📖</span>
+      </div>
+    </div>
+
+    <div class="route53-box">
+      🌐 <strong>Route 53 health check</strong>: Monitors <code>api.example.com/health/ready</code> from 3 global regions · Failover TTL: 60s · Failover target: us-west-2 (warm standby)
+    </div>
+  </div>
+
+  <div class="math-box">
+    <div class="math-title">Availability Math — Why Multi-AZ</div>
+    <div class="math-row"><span class="math-label">Single instance availability:</span> <span class="math-value">99.5%</span> <span style="color:#94a3b8;font-size:0.72rem;margin-left:8px">(real-world, incl. maintenance)</span></div>
+    <div class="math-row"><span class="math-label">Single AZ annual downtime:</span> <span class="math-fail">43.8 hours/year</span> <span style="color:#94a3b8;font-size:0.72rem;margin-left:8px">(> 99.9% budget!)</span></div>
+    <div class="math-row" style="margin-top:8px"><span class="math-label">Two AZ combined unavailability:</span> <span class="math-value">0.5% × 0.5% = 0.0025%</span></div>
+    <div class="math-row"><span class="math-label">Two AZ combined availability:</span> <span class="math-value">99.9975%</span> <span style="color:#22c55e;font-size:0.72rem;margin-left:8px">✅ Exceeds 99.99%</span></div>
+    <div class="math-row" style="margin-top:8px;border-top:1px solid #334155;padding-top:8px"><span class="math-label">RDS failover budget impact (90s):</span> <span class="math-value">0.0035% = 3.5% of 99.9% monthly budget</span></div>
+  </div>
+</div>
+</body>
+</html>

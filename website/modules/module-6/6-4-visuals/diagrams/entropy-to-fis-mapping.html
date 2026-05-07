@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Entropy Engine → FIS Mapping — Module 6.4</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif; color: #e2e8f0; }
+  .diagram { max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 1.1rem; color: #FF9900; margin-bottom: 4px; }
+  .subtitle { font-size: 0.8rem; color: #94a3b8; margin-bottom: 24px; }
+  .map-header { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 0; margin-bottom: 8px; }
+  .col-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 12px; border-radius: 6px 6px 0 0; text-align: center; }
+  .col-entropy { background: rgba(34,197,94,0.12); color: #22c55e; }
+  .col-fis { background: rgba(255,153,0,0.12); color: #FF9900; }
+  .map-row { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: center; gap: 0; margin-bottom: 4px; }
+  .entropy-cell { background: rgba(34,197,94,0.06); border: 1px solid rgba(34,197,94,0.25); border-radius: 6px 0 0 6px; padding: 10px 12px; font-size: 0.75rem; }
+  .entropy-file { font-family: monospace; color: #22c55e; font-size: 0.78rem; font-weight: 700; }
+  .entropy-desc { color: #94a3b8; font-size: 0.7rem; margin-top: 3px; }
+  .arrow-cell { display: flex; align-items: center; justify-content: center; color: #475569; font-size: 1.1rem; background: rgba(255,255,255,0.01); }
+  .fis-cell { background: rgba(255,153,0,0.06); border: 1px solid rgba(255,153,0,0.25); border-radius: 0 6px 6px 0; padding: 10px 12px; font-size: 0.75rem; }
+  .fis-action { font-family: monospace; color: #FF9900; font-size: 0.72rem; font-weight: 700; }
+  .fis-doc { color: #94a3b8; font-size: 0.68rem; margin-top: 3px; font-family: monospace; }
+  .key-diff { margin-top: 20px; background: rgba(96,165,250,0.06); border: 1px solid rgba(96,165,250,0.25); border-radius: 8px; padding: 14px 16px; }
+  .key-diff-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #60a5fa; margin-bottom: 10px; }
+  .diff-row { display: flex; gap: 20px; font-size: 0.78rem; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.04); }
+  .diff-row:first-child { border-top: none; }
+  .diff-label { color: #94a3b8; min-width: 160px; font-weight: 600; }
+  .diff-entropy { color: #22c55e; flex: 1; }
+  .diff-fis { color: #FF9900; flex: 1; }
+</style>
+</head>
+<body>
+<div class="diagram">
+  <h2>🎲 Entropy Engine → AWS FIS Action Mapping</h2>
+  <div class="subtitle">Module 6.4 · Same chaos science, production safeguards — every entropy scenario has a direct FIS equivalent</div>
+
+  <div class="map-header">
+    <div class="col-title col-entropy">Entropy Engine Scenario</div>
+    <div></div>
+    <div class="col-title col-fis">AWS FIS Action</div>
+  </div>
+
+  <div class="map-row">
+    <div class="entropy-cell"><div class="entropy-file">cpu-stress.yml</div><div class="entropy-desc">CPU burn at 80% utilization · CRITICAL level</div></div>
+    <div class="arrow-cell">→</div>
+    <div class="fis-cell"><div class="fis-action">aws:ssm:send-command</div><div class="fis-doc">AWSFIS-Run-CPU-Stress · DurationSeconds: 300</div></div>
+  </div>
+
+  <div class="map-row">
+    <div class="entropy-cell"><div class="entropy-file">memory-exhaustion.yml</div><div class="entropy-desc">Gradual memory leak → OOM kill</div></div>
+    <div class="arrow-cell">→</div>
+    <div class="fis-cell"><div class="fis-action">aws:ssm:send-command</div><div class="fis-doc">AWSFIS-Run-Memory-Stress · Workers: 1, Percent: 80</div></div>
+  </div>
+
+  <div class="map-row">
+    <div class="entropy-cell"><div class="entropy-file">network-partition.yml</div><div class="entropy-desc">Block traffic between services</div></div>
+    <div class="arrow-cell">→</div>
+    <div class="fis-cell"><div class="fis-action">aws:network:disrupt-connectivity</div><div class="fis-doc">scope: ALL · network namespace disruption</div></div>
+  </div>
+
+  <div class="map-row">
+    <div class="entropy-cell"><div class="entropy-file">deployment-failure.yml</div><div class="entropy-desc">Service crash and restart simulation</div></div>
+    <div class="arrow-cell">→</div>
+    <div class="fis-cell"><div class="fis-action">aws:ecs:stop-task</div><div class="fis-doc">PERCENT(30) of tasks · ECS auto-restarts</div></div>
+  </div>
+
+  <div class="map-row">
+    <div class="entropy-cell"><div class="entropy-file">db-connection-exhaustion.yml</div><div class="entropy-desc">DB connection pool pressure</div></div>
+    <div class="arrow-cell">→</div>
+    <div class="fis-cell"><div class="fis-action">aws:rds:failover-db-cluster</div><div class="fis-doc">Aurora clusters only · aws:rds:reboot-db-instances for RDS Multi-AZ</div></div>
+  </div>
+
+  <div class="map-row">
+    <div class="entropy-cell"><div class="entropy-file">cascading-failure.yml</div><div class="entropy-desc">Multi-service sequential degradation</div></div>
+    <div class="arrow-cell">→</div>
+    <div class="fis-cell"><div class="fis-action">Multi-action FIS experiment</div><div class="fis-doc">Sequential actions in single template · use startAfter parameter</div></div>
+  </div>
+
+  <div class="key-diff">
+    <div class="key-diff-title">Key Difference: Stop Conditions</div>
+    <div class="diff-row">
+      <div class="diff-label">Stop mechanism</div>
+      <div class="diff-entropy">Manual: instructor/SRE clicks stop button</div>
+      <div class="diff-fis">Automatic: CloudWatch alarm fires → FIS halts</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-label">Audit trail</div>
+      <div class="diff-entropy">Manual logs only</div>
+      <div class="diff-fis">CloudTrail: every start/stop/action logged</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-label">Blast radius control</div>
+      <div class="diff-entropy">All containers in group</div>
+      <div class="diff-fis">PERCENT(30) — partial targeting by default</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-label">Safety wire</div>
+      <div class="diff-entropy">None (manual awareness)</div>
+      <div class="diff-fis">Stop condition = SLO Composite Alarm from 6.2</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

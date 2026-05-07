@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Deployment Gate Simulator — Module 6.5</title>
+<style>
+  :root { --aws-orange:#FF9900; --aws-dark:#232F3E; --bg:#0f172a; --surface:#1e293b; --surface2:#263345; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --green:#22c55e; --yellow:#eab308; --red:#ef4444; --blue:#60a5fa; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .header { background: var(--aws-dark); padding: 14px 24px; border-bottom: 2px solid var(--aws-orange); display: flex; align-items: center; gap: 10px; }
+  .badge { background: var(--aws-orange); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 52px); }
+  .config { background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+  .main { padding: 20px; overflow-y: auto; }
+  .lbl { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aws-orange); margin: 16px 0 8px; }
+  .lbl:first-child { margin-top: 0; }
+  select, input[type=range] { width: 100%; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; outline: none; }
+  input[type=range] { padding: 4px; accent-color: var(--aws-orange); }
+  .range-labels { display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .deploy-btn { width: 100%; margin-top: 20px; padding: 12px; background: var(--aws-orange); color: #000; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .deploy-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+  .timeline-track { position: relative; height: 60px; background: var(--surface2); border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+  .traffic-bar { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, var(--green), #16a34a); border-radius: 8px; transition: width 0.8s ease; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; }
+  .traffic-label { font-weight: 700; font-size: 0.85rem; color: #fff; white-space: nowrap; }
+  .metric-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; transition: border-color 0.3s; }
+  .metric-card.alert { border-color: var(--red); background: rgba(239,68,68,0.05); }
+  .metric-val { font-size: 1.3rem; font-weight: 700; transition: color 0.3s; }
+  .metric-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .stage-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+  .stage { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 0.8rem; transition: all 0.3s; }
+  .stage.active { border-color: var(--aws-orange); background: rgba(255,153,0,0.05); }
+  .stage.done { border-color: var(--green); background: rgba(34,197,94,0.05); }
+  .stage.failed { border-color: var(--red); background: rgba(239,68,68,0.05); }
+  .stage.rollback { border-color: var(--yellow); background: rgba(234,179,8,0.05); }
+  .stage-icon { font-size: 1rem; min-width: 20px; text-align: center; }
+  .stage-info { flex: 1; }
+  .stage-name { font-weight: 600; }
+  .stage-detail { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .summary-box { padding: 16px; border-radius: 10px; margin-top: 12px; font-size: 0.82rem; }
+  .summary-box.success { background: rgba(34,197,94,0.1); border: 1px solid var(--green); color: var(--green); }
+  .summary-box.rollback { background: rgba(234,179,8,0.1); border: 1px solid var(--yellow); color: var(--yellow); }
+  .summary-box.blocked { background: rgba(239,68,68,0.1); border: 1px solid var(--red); color: var(--red); }
+</style>
+</head>
+<body>
+<div class="header">
+  <span>🚦</span>
+  <h1>AWS Deployment Gate Simulator</h1>
+  <span class="badge">MODULE 6.5</span>
+</div>
+<div class="layout">
+  <div class="config">
+    <div class="lbl">Deployment Type</div>
+    <select id="deployType">
+      <option value="linear">ECS CodeDeploy — LINEAR10PERCENTEVERY1MINUTE</option>
+      <option value="canary">ECS CodeDeploy — CANARY10PERCENT5MINUTES</option>
+      <option value="argo">EKS Argo Rollouts — Canary + Analysis</option>
+    </select>
+
+    <div class="lbl">Pre-existing Error Budget Remaining</div>
+    <input type="range" id="budgetRemaining" min="0" max="100" value="75" oninput="document.getElementById('budgetLabel').textContent=this.value+'%'">
+    <div class="range-labels">
+      <span>0% (exhausted)</span>
+      <span id="budgetLabel">75%</span>
+      <span>100%</span>
+    </div>
+
+    <div class="lbl">New Version Error Rate (simulate bug)</div>
+    <input type="range" id="canaryErrorRate" min="0" max="20" value="0" oninput="document.getElementById('errorLabel').textContent=this.value+'%'">
+    <div class="range-labels">
+      <span>0% (clean deploy)</span>
+      <span id="errorLabel">0%</span>
+      <span>20% (buggy)</span>
+    </div>
+
+    <div class="lbl">Rollback Threshold</div>
+    <select id="rollbackThreshold">
+      <option value="1">1% error rate (strict)</option>
+      <option value="2" selected>2% error rate (balanced)</option>
+      <option value="5">5% error rate (lenient)</option>
+    </select>
+
+    <div class="lbl">SLO Target</div>
+    <select id="sloTarget">
+      <option value="99.5">99.5%</option>
+      <option value="99.9" selected>99.9%</option>
+      <option value="99.95">99.95%</option>
+    </select>
+
+    <button class="deploy-btn" id="deployBtn" onclick="startDeployment()">▶ Start Deployment</button>
+
+    <div style="margin-top:16px;padding:12px;background:var(--surface2);border-radius:8px;font-size:0.75rem;color:var(--muted)">
+      Set the new version error rate > rollback threshold to trigger automatic rollback.
+    </div>
+  </div>
+
+  <div class="main" id="mainContent">
+    <div style="text-align:center;padding:60px;color:var(--muted)">
+      <div style="font-size:2.5rem;margin-bottom:16px">🚦</div>
+      <div style="font-size:1rem;font-weight:600;margin-bottom:8px">Configure a deployment scenario</div>
+      <div style="font-size:0.82rem">Set the deployment type, error budget state, and simulate a buggy release to see how SLO-based gates respond.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let simTimer = null;
+let simStep = 0;
+let simData = {};
+
+function startDeployment() {
+  if (simTimer) clearInterval(simTimer);
+  simStep = 0;
+  const budget = parseInt(document.getElementById('budgetRemaining').value);
+  const deployType = document.getElementById('deployType').value;
+  const canaryError = parseFloat(document.getElementById('canaryErrorRate').value);
+  const rollback = parseFloat(document.getElementById('rollbackThreshold').value);
+  const slo = parseFloat(document.getElementById('sloTarget').value);
+
+  // Block if budget is exhausted
+  if (budget < 10) {
+    renderBlocked(budget, slo);
+    return;
+  }
+
+  simData = { deployType, canaryError, rollback, slo, budget, trafficPct: 0, rollbacked: false, startTime: Date.now() };
+  document.getElementById('deployBtn').disabled = true;
+
+  renderDeploymentUI();
+
+  const stepsLinear = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  const stepsCanary = [10, 100];
+  const stepsArgo = [10, 50, 100];
+  const steps = deployType === 'linear' ? stepsLinear : deployType === 'canary' ? stepsCanary : stepsArgo;
+  let stepIdx = 0;
+
+  simTimer = setInterval(() => {
+    if (stepIdx >= steps.length) {
+      clearInterval(simTimer);
+      simData.trafficPct = 100;
+      document.getElementById('deployBtn').disabled = false;
+      renderDeploymentUI();
+      return;
+    }
+
+    const traffic = steps[stepIdx];
+    simData.trafficPct = traffic;
+
+    // Check if rollback should trigger
+    const effectiveError = (traffic / 100) * canaryError;
+    if (effectiveError >= rollback && !simData.rollbacked) {
+      simData.rollbacked = true;
+      simData.rollbackAt = traffic;
+      simData.rollbackTime = ((Date.now() - simData.startTime) / 1000).toFixed(0);
+      clearInterval(simTimer);
+      document.getElementById('deployBtn').disabled = false;
+    }
+
+    renderDeploymentUI();
+    stepIdx++;
+  }, deployType === 'linear' ? 800 : 1500);
+}
+
+function renderBlocked(budget, slo) {
+  document.getElementById('mainContent').innerHTML = `
+    <div style="text-align:center;padding:40px">
+      <div style="font-size:3rem;margin-bottom:16px">🚫</div>
+      <div style="font-size:1.2rem;font-weight:700;color:var(--red);margin-bottom:12px">Deployment Blocked</div>
+      <div class="summary-box blocked">
+        <strong>Pre-deployment SLO gate failed</strong><br><br>
+        Current error budget remaining: <strong>${budget}%</strong><br>
+        Minimum required to deploy: <strong>10%</strong><br><br>
+        The BeforeAllowTraffic Lambda hook raised an exception. CodeDeploy treats this as a hook failure and blocks the deployment.<br><br>
+        <code style="font-size:0.78rem">Error: Deployment blocked: error budget exhausted (${budget}% remaining, minimum 10% required)</code>
+      </div>
+      <div style="margin-top:20px;font-size:0.82rem;color:var(--muted)">
+        This mirrors the Module 5.2 error budget gate — same concept, now running as a CodeDeploy Lambda lifecycle hook.
+      </div>
+    </div>
+  `;
+  document.getElementById('deployBtn').disabled = false;
+}
+
+function renderDeploymentUI() {
+  const d = simData;
+  const isRollback = d.rollbacked;
+  const isDone = !isRollback && d.trafficPct >= 100;
+  const effectiveError = (d.trafficPct / 100) * d.canaryError;
+  const budgetConsumed = isRollback ? (d.rollbackAt / 100 * d.canaryError * d.rollbackTime / 60 / (30 * 24 * 60) / ((100 - d.slo) / 100) * 100).toFixed(1) : '0';
+
+  const stages = getStages(d);
+
+  document.getElementById('mainContent').innerHTML = `
+    <div style="margin-bottom:16px">
+      <div style="font-size:0.9rem;font-weight:600">Deployment: <span style="color:var(--aws-orange)">${getDeployLabel(d.deployType)}</span></div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:4px">Pre-existing error budget: ${d.budget}% · New version error rate: ${d.canaryError}% · Rollback threshold: ${d.rollback}%</div>
+    </div>
+
+    <div style="margin-bottom:8px;font-size:0.75rem;color:var(--muted);font-weight:600">Traffic Distribution (Green = New Version)</div>
+    <div class="timeline-track">
+      <div class="traffic-bar" style="width:${d.trafficPct}%">
+        ${d.trafficPct > 10 ? `<span class="traffic-label">${d.trafficPct}% →</span>` : ''}
+      </div>
+    </div>
+
+    <div class="metric-row">
+      <div class="metric-card ${d.trafficPct > 0 && effectiveError > d.rollback ? 'alert' : ''}">
+        <div class="metric-val" style="color:${effectiveError > d.rollback ? 'var(--red)' : effectiveError > d.rollback * 0.5 ? 'var(--yellow)' : 'var(--green)'}">${d.trafficPct > 0 ? effectiveError.toFixed(1) + '%' : '—'}</div>
+        <div class="metric-lbl">Canary Error Rate</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:var(--aws-orange)">${d.trafficPct}%</div>
+        <div class="metric-lbl">New Version Traffic</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:var(--blue)">${d.rollback}%</div>
+        <div class="metric-lbl">Rollback Threshold</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:${d.budget > 50 ? 'var(--green)' : d.budget > 20 ? 'var(--yellow)' : 'var(--red)'}">${d.budget}%</div>
+        <div class="metric-lbl">Error Budget Remaining</div>
+      </div>
+    </div>
+
+    <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:12px">Deployment Stages</div>
+    <div class="stage-list">
+      ${stages.map(s => `
+      <div class="stage ${s.status}">
+        <div class="stage-icon">${s.icon}</div>
+        <div class="stage-info">
+          <div class="stage-name">${s.name}</div>
+          <div class="stage-detail">${s.detail}</div>
+        </div>
+      </div>`).join('')}
+    </div>
+
+    ${isRollback ? `
+    <div class="summary-box rollback">
+      <strong>🔄 Automatic Rollback Triggered</strong><br><br>
+      CloudWatch alarm fired at ${d.rollbackAt}% canary traffic — error rate ${(d.rollbackAt / 100 * d.canaryError).toFixed(1)}% exceeded threshold ${d.rollback}%.<br><br>
+      CodeDeploy detected the alarm ALARM state and automatically rolled back to the stable task definition.<br>
+      Time to rollback: ~${d.rollbackTime}s · Error budget consumed: ~${budgetConsumed}% of monthly budget<br><br>
+      <strong>vs Manual rollback</strong>: Auto-rollback detected and reversed in ${d.rollbackTime}s. Manual detection + response typically takes 5-15 minutes.
+    </div>` : isDone ? `
+    <div class="summary-box success">
+      <strong>✅ Deployment Successful</strong><br><br>
+      New version received 100% of traffic with no SLO violations. Canary error rate (${d.canaryError}%) stayed below rollback threshold (${d.rollback}%).<br><br>
+      Post-deployment: CloudWatch Synthetics canary continues running every 1 minute to validate ongoing availability.
+    </div>` : ''}
+  `;
+}
+
+function getStages(d) {
+  const traffic = d.trafficPct;
+  const isRollback = d.rollbacked;
+  const isDone = !isRollback && traffic >= 100;
+
+  const stages = [
+    {
+      name: 'Pre-Deploy SLO Gate (BeforeAllowTraffic Lambda)',
+      detail: `Error budget: ${d.budget}% remaining — gate passed (>10% required)`,
+      status: 'done',
+      icon: '✅'
+    },
+    {
+      name: 'Blue/Green Task Startup',
+      detail: 'New task definition registered, ADOT sidecar labeling metrics with git.commit',
+      status: traffic > 0 ? 'done' : 'active',
+      icon: traffic > 0 ? '✅' : '⏳'
+    },
+    {
+      name: `Canary Traffic Shift (${traffic}% → New Version)`,
+      detail: isRollback ? `Stopped at ${d.rollbackAt}% — error rate exceeded threshold` : traffic >= 100 ? 'Complete — 100% traffic on new version' : `In progress — next increment in ${d.deployType === 'linear' ? '1 min' : '5 min'}`,
+      status: isRollback ? 'failed' : traffic >= 100 ? 'done' : traffic > 0 ? 'active' : '',
+      icon: isRollback ? '❌' : traffic >= 100 ? '✅' : traffic > 0 ? '⏳' : '⏸'
+    },
+    {
+      name: 'CloudWatch Alarm Monitoring',
+      detail: isRollback ? `ALARM triggered: error rate ${(d.rollbackAt / 100 * d.canaryError).toFixed(1)}% > ${d.rollback}% threshold` : `OK: error rate ${((traffic/100)*d.canaryError).toFixed(1)}% < ${d.rollback}% threshold`,
+      status: isRollback ? 'failed' : traffic > 0 ? 'active' : '',
+      icon: isRollback ? '🚨' : traffic > 0 ? '👀' : '⏸'
+    },
+    {
+      name: 'Automatic Rollback (CodeDeploy)',
+      detail: isRollback ? `Rolled back to stable task definition in ~${d.rollbackTime}s` : isDone ? 'Not triggered — deployment successful' : 'Standby — will trigger if alarm fires',
+      status: isRollback ? 'rollback' : isDone ? 'done' : '',
+      icon: isRollback ? '🔄' : isDone ? '✅' : '⏸'
+    }
+  ];
+  return stages;
+}
+
+function getDeployLabel(type) {
+  if (type === 'linear') return 'ECS CodeDeploy — LINEAR10PERCENTEVERY1MINUTE';
+  if (type === 'canary') return 'ECS CodeDeploy — CANARY10PERCENT5MINUTES';
+  return 'EKS Argo Rollouts — Canary + CloudWatch Analysis';
+}
+</script>
+</body>
+</html>

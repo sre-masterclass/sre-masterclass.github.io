@@ -334,6 +334,43 @@
   - [x] Load testing integration
   - [x] Baseline comparison automation
 
+### 6.7 Module 6: SRE on AWS (6-8 weeks) — **SCRIPTS & CONTENT COMPLETE** 🚀
+- [x] **6.1 AWS Observability Stack** ✅ **COMPLETE**
+  - [x] Five-layer AWS observability stack mapped to Module 1 taxonomy (Technical Deep-Dive Template)
+  - [x] ADOT Collector configuration for CloudWatch + AMP + X-Ray fan-out
+  - [x] CloudWatch Metric Streams for AWS-managed services → Prometheus
+  - [x] Technical validation: 100% complete, 2 minor corrections documented
+- [x] **6.2 Defining SLOs on AWS Services** ✅ **COMPLETE**
+  - [x] CloudWatch Metric Math as PromQL equivalent for SLI calculations
+  - [x] CloudWatch Synthetics canaries as black-box SLIs
+  - [x] Composite Alarms implementing multi-window burn rate alerting (Module 2.6 pattern)
+  - [x] Technical validation: 100% complete, production-ready
+- [x] **6.3 Reliability Architecture Patterns** ✅ **COMPLETE**
+  - [x] Multi-AZ availability math — architecture as SLO commitment
+  - [x] ALB health check design (/health/ready vs /health/live), threshold math
+  - [x] Route 53 active-passive and active-active failover patterns
+  - [x] RDS failover error budget impact calculations
+  - [x] Technical validation: 100% clean, no corrections required
+- [x] **6.4 Chaos Engineering with AWS FIS** ✅ **COMPLETE**
+  - [x] Entropy Engine → FIS action type mapping (all 6 scenarios)
+  - [x] FIS experiment templates with mandatory stop conditions wired to SLO alarms
+  - [x] Five-step GameDay methodology mapped to FIS execution
+  - [x] FIS in CI/CD pipeline as pre-production resilience gate
+  - [x] Technical validation: 100% complete, 3 corrections documented
+- [x] **6.5 ECS/EKS Deployment SRE Patterns** ✅ **COMPLETE**
+  - [x] ECS CodeDeploy blue/green with BeforeAllowTraffic Lambda SLO gates
+  - [x] EKS Argo Rollouts canary with CloudWatch AnalysisTemplate
+  - [x] ADOT sidecar deployment.version labels for per-version SLO measurement
+  - [x] Full pipeline: ECR → SLO gate → canary → alarm monitoring → auto-rollback
+  - [x] Technical validation: 100% complete, 4 corrections documented
+- [x] **6.6 AWS Resilience Hub & Operational Maturity** ✅ **COMPLETE**
+  - [x] Resilience Hub RTO/RPO assessment flow (0-100 score)
+  - [x] SSM OpsCenter incident aggregation from CloudWatch + AWS Health + FIS
+  - [x] SSM Automation executable runbooks (Module 4.2 workflows as code)
+  - [x] CloudWatch Alarm → EventBridge → SSM → remediate → notify chain
+  - [x] Well-Architected Reliability Pillar alignment
+  - [x] Technical validation: 100% complete, 3 corrections documented
+
 ---
 
 ## Epic 7: Video Production & Post-Production (8-12 weeks)

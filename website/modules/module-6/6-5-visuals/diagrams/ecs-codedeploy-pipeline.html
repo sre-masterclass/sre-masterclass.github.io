@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ECS CodeDeploy SLO-Gated Pipeline — Module 6.5</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif; color: #e2e8f0; }
+  .diagram { max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 1.1rem; color: #FF9900; margin-bottom: 4px; }
+  .subtitle { font-size: 0.8rem; color: #94a3b8; margin-bottom: 24px; }
+  .pipeline { display: flex; flex-direction: column; gap: 4px; }
+  .stage { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 8px; border: 1px solid; }
+  .s-build { background: rgba(96,165,250,0.07); border-color: rgba(96,165,250,0.3); }
+  .s-gate { background: rgba(255,153,0,0.07); border-color: rgba(255,153,0,0.4); }
+  .s-canary { background: rgba(34,197,94,0.07); border-color: rgba(34,197,94,0.3); }
+  .s-monitor { background: rgba(239,68,68,0.07); border-color: rgba(239,68,68,0.3); }
+  .s-complete { background: rgba(20,184,166,0.07); border-color: rgba(20,184,166,0.3); }
+  .stage-num { font-size: 0.72rem; font-weight: 800; min-width: 24px; padding-top: 2px; }
+  .stage-body { flex: 1; }
+  .stage-name { font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
+  .stage-detail { font-size: 0.72rem; color: #94a3b8; line-height: 1.5; }
+  .stage-code { font-family: monospace; font-size: 0.7rem; background: #232F3E; padding: 4px 8px; border-radius: 3px; display: inline-block; margin-top: 4px; color: #e2e8f0; }
+  .module-ref { font-size: 0.68rem; color: #475569; margin-top: 4px; font-style: italic; }
+  .arrow { text-align: center; color: #334155; font-size: 0.9rem; margin: 2px 0; }
+  .rollback-box { margin-top: 16px; background: rgba(234,179,8,0.07); border: 1px solid rgba(234,179,8,0.3); border-radius: 8px; padding: 12px 14px; }
+  .rollback-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #eab308; margin-bottom: 8px; }
+  .rollback-flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.72rem; }
+  .rb-node { padding: 5px 10px; border-radius: 4px; background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.3); color: #eab308; }
+  .rb-arrow { color: #475569; }
+</style>
+</head>
+<body>
+<div class="diagram">
+  <h2>🚦 ECS CodeDeploy — SLO-Gated Deployment Pipeline</h2>
+  <div class="subtitle">Module 6.5 · Module 5 CI/CD patterns implemented with AWS-native deployment tooling</div>
+
+  <div class="pipeline">
+    <div class="stage s-build">
+      <div class="stage-num" style="color:#60a5fa">1</div>
+      <div class="stage-body">
+        <div class="stage-name" style="color:#60a5fa">Build & Push to ECR</div>
+        <div class="stage-detail">GitHub Actions builds Docker image · pushes to Amazon ECR</div>
+        <div class="stage-code">docker build → aws ecr get-login-password | docker push</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="stage s-gate">
+      <div class="stage-num" style="color:#FF9900">2</div>
+      <div class="stage-body">
+        <div class="stage-name" style="color:#FF9900">Pre-Deploy SLO Gate (BeforeAllowTraffic Lambda)</div>
+        <div class="stage-detail">Lambda queries CloudWatch: current error rate over last 1 hour · Blocks if error budget &lt; 10%</div>
+        <div class="stage-code">cloudwatch.get_metric_data() → raise Exception if budget exhausted</div>
+        <div class="module-ref">→ Module 5.2: Same error budget gate logic, now as Lambda hook</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="stage s-canary">
+      <div class="stage-num" style="color:#22c55e">3</div>
+      <div class="stage-body">
+        <div class="stage-name" style="color:#22c55e">Canary Traffic Shift (LINEAR10PERCENTEVERY1MINUTE)</div>
+        <div class="stage-detail">CodeDeploy shifts 10% traffic to new task definition every 1 min · ADOT sidecar tags metrics with deployment.version + git.commit</div>
+        <div class="stage-code">ALB: 10% → Green TaskDef:43 | 90% → Blue TaskDef:42</div>
+        <div class="module-ref">→ Module 5.1: Same blue/green concept, CodeDeploy as execution layer</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="stage s-monitor">
+      <div class="stage-num" style="color:#ef4444">4</div>
+      <div class="stage-body">
+        <div class="stage-name" style="color:#ef4444">CloudWatch Alarm Monitoring (SLO Gate)</div>
+        <div class="stage-detail">Composite Alarm from Lesson 6.2 watches canary error rate · If ALARM state: CodeDeploy auto-rollback triggers</div>
+        <div class="stage-code">checkout-slo-burn-composite → ALARM → CodeDeploy rollback</div>
+        <div class="module-ref">→ Lesson 6.2 Composite Alarm acts as automatic rollback trigger</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="stage s-complete">
+      <div class="stage-num" style="color:#14b8a6">5</div>
+      <div class="stage-body">
+        <div class="stage-name" style="color:#14b8a6">Post-Deploy Validation (AfterAllowTraffic Lambda)</div>
+        <div class="stage-detail">Lambda validates availability after 100% traffic shift · CloudWatch Synthetics canary continues every 1 minute</div>
+        <div class="stage-code">synthetics canary: POST /api/checkout → assert 200, latency &lt; 1000ms</div>
+        <div class="module-ref">→ Lesson 6.2 Synthetics canary = ongoing black-box validation</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rollback-box">
+    <div class="rollback-title">Automatic Rollback Chain</div>
+    <div class="rollback-flow">
+      <div class="rb-node">Canary error rate ↑</div>
+      <div class="rb-arrow">→</div>
+      <div class="rb-node">CloudWatch Alarm: ALARM</div>
+      <div class="rb-arrow">→</div>
+      <div class="rb-node">CodeDeploy detects alarm</div>
+      <div class="rb-arrow">→</div>
+      <div class="rb-node">Stop traffic shift</div>
+      <div class="rb-arrow">→</div>
+      <div class="rb-node">Rollback to Blue (TaskDef:42)</div>
+      <div class="rb-arrow">→</div>
+      <div class="rb-node">SNS notification</div>
+    </div>
+    <div style="font-size:0.72rem;color:#94a3b8;margin-top:8px">Auto-rollback time: ~30s · vs manual detection: 5–15 min · Error budget saved: significant</div>
+  </div>
+</div>
+</body>
+</html>

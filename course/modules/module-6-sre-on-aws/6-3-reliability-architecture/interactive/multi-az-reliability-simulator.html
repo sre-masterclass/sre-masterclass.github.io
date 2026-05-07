@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-AZ Reliability Simulator — Module 6.3</title>
+<style>
+  :root {
+    --aws-orange: #FF9900;
+    --aws-dark: #232F3E;
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #263345;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .header { background: var(--aws-dark); padding: 14px 24px; border-bottom: 2px solid var(--aws-orange); display: flex; align-items: center; gap: 10px; }
+  .badge { background: var(--aws-orange); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 52px); }
+  .config { background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+  .main { padding: 20px; overflow-y: auto; }
+  .lbl { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aws-orange); margin-bottom: 8px; margin-top: 16px; }
+  .lbl:first-child { margin-top: 0; }
+  select { width: 100%; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; outline: none; }
+  select:focus { border-color: var(--aws-orange); }
+  .sim-btn { width: 100%; margin-top: 20px; padding: 11px; background: var(--aws-orange); color: #000; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .fail-btn { width: 100%; margin-top: 10px; padding: 11px; background: var(--red); color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.85rem; }
+  .fail-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+  .arch-canvas { display: grid; gap: 12px; margin-bottom: 20px; }
+  .az-box { background: var(--surface); border: 2px solid var(--border); border-radius: 10px; padding: 16px; }
+  .az-box.healthy { border-color: var(--green); }
+  .az-box.failed { border-color: var(--red); background: rgba(239,68,68,0.05); }
+  .az-title { font-size: 0.8rem; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .green-dot { background: var(--green); }
+  .red-dot { background: var(--red); }
+  .service-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .service-chip { padding: 5px 10px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
+  .chip-app { background: rgba(34,197,94,0.15); border: 1px solid var(--green); color: var(--green); }
+  .chip-failed { background: rgba(239,68,68,0.15); border: 1px solid var(--red); color: var(--red); text-decoration: line-through; }
+  .chip-db { background: rgba(96,165,250,0.15); border: 1px solid var(--blue); color: var(--blue); }
+  .metric-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; }
+  .metric-val { font-size: 1.4rem; font-weight: 700; }
+  .metric-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .avail-meter { height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface2); margin: 6px 0; }
+  .avail-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+  .timeline { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .timeline-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 12px; }
+  .event { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border); font-size: 0.78rem; }
+  .event:first-child { border-top: none; }
+  .event-time { color: var(--muted); white-space: nowrap; min-width: 50px; }
+  .event-msg { flex: 1; }
+  .event-ok { color: var(--green); }
+  .event-warn { color: var(--yellow); }
+  .event-err { color: var(--red); }
+  .info-box { background: rgba(96,165,250,0.08); border: 1px solid rgba(96,165,250,0.25); border-radius: 8px; padding: 12px; font-size: 0.75rem; color: var(--blue); margin-top: 12px; }
+  .slo-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface2); border-radius: 8px; margin-bottom: 8px; }
+  .slo-label { font-size: 0.75rem; min-width: 80px; color: var(--muted); }
+  .slo-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; }
+  .slo-fill { height: 100%; border-radius: 3px; transition: all 0.5s; }
+  .slo-pct { font-size: 0.75rem; font-weight: 700; min-width: 60px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span>🏗️</span>
+  <h1>Multi-AZ Reliability Simulator</h1>
+  <span class="badge">MODULE 6.3</span>
+</div>
+<div class="layout">
+  <div class="config">
+    <div class="lbl">Architecture Pattern</div>
+    <select id="archPattern" onchange="resetSim()">
+      <option value="single">Single AZ</option>
+      <option value="multi" selected>Multi-AZ (2 AZs)</option>
+      <option value="triple">Multi-AZ (3 AZs)</option>
+      <option value="active-passive">Active-Passive (Multi-Region)</option>
+    </select>
+
+    <div class="lbl">Database Configuration</div>
+    <select id="dbConfig" onchange="resetSim()">
+      <option value="none">No Database</option>
+      <option value="single-az">RDS Single-AZ</option>
+      <option value="multi-az" selected>RDS Multi-AZ</option>
+      <option value="aurora">Aurora (Multi-AZ)</option>
+      <option value="aurora-global">Aurora Global Database</option>
+    </select>
+
+    <div class="lbl">SLO Target</div>
+    <select id="sloTarget" onchange="resetSim()">
+      <option value="99">99.0%</option>
+      <option value="99.5">99.5%</option>
+      <option value="99.9" selected>99.9%</option>
+      <option value="99.95">99.95%</option>
+      <option value="99.99">99.99%</option>
+    </select>
+
+    <button class="sim-btn" onclick="runSim()">▶ Run Simulation</button>
+    <button class="fail-btn" id="failBtn" disabled onclick="injectFailure()">💥 Inject AZ Failure</button>
+
+    <div style="margin-top:20px;padding:12px;background:var(--surface2);border-radius:8px;font-size:0.75rem;color:var(--muted)">
+      After running the simulation, click "Inject AZ Failure" to see how your architecture responds.
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="simOutput">
+      <div style="text-align:center;padding:60px;color:var(--muted)">
+        <div style="font-size:2.5rem;margin-bottom:16px">🏗️</div>
+        <div style="font-size:1rem;font-weight:600;margin-bottom:8px">Configure your architecture</div>
+        <div style="font-size:0.82rem">Select an architecture pattern and database configuration, then click Run Simulation to see your availability math and SLO assessment.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let simState = { running: false, failed: false, failedAZ: null, events: [] };
+
+function resetSim() {
+  simState = { running: false, failed: false, failedAZ: null, events: [] };
+  document.getElementById('failBtn').disabled = true;
+  document.getElementById('simOutput').innerHTML = `<div style="text-align:center;padding:60px;color:var(--muted)"><div style="font-size:2.5rem;margin-bottom:16px">🏗️</div><div style="font-size:1rem;font-weight:600;margin-bottom:8px">Click Run Simulation</div></div>`;
+}
+
+function getConfig() {
+  return {
+    arch: document.getElementById('archPattern').value,
+    db: document.getElementById('dbConfig').value,
+    slo: parseFloat(document.getElementById('sloTarget').value)
+  };
+}
+
+function calcAvailability(arch, db) {
+  const instanceAvail = 0.995;
+  let appAvail;
+  if (arch === 'single') appAvail = instanceAvail;
+  else if (arch === 'multi') appAvail = 1 - Math.pow(1 - instanceAvail, 2);
+  else if (arch === 'triple') appAvail = 1 - Math.pow(1 - instanceAvail, 3);
+  else appAvail = 1 - Math.pow(1 - instanceAvail, 2);
+
+  let dbAvail;
+  if (db === 'none') dbAvail = 1;
+  else if (db === 'single-az') dbAvail = 0.995;
+  else if (db === 'multi-az') dbAvail = 1 - Math.pow(0.005, 2);
+  else if (db === 'aurora') dbAvail = 0.9999;
+  else dbAvail = 0.99999;
+
+  return Math.min(appAvail, dbAvail);
+}
+
+function getAZCount(arch) {
+  if (arch === 'single') return 1;
+  if (arch === 'triple') return 3;
+  return 2;
+}
+
+function runSim() {
+  const cfg = getConfig();
+  simState.running = true;
+  simState.failed = false;
+  simState.failedAZ = null;
+  simState.events = [];
+
+  const avail = calcAvailability(cfg.arch, cfg.db);
+  const availPct = (avail * 100);
+  const budgetFraction = (100 - cfg.slo) / 100;
+  const budgetMinutes = 30 * 24 * 60 * budgetFraction;
+  const meetsTarget = avail >= cfg.slo / 100;
+  const azCount = getAZCount(cfg.arch);
+
+  simState.events = [
+    { time: 'T+0s', msg: 'Architecture simulation started', cls: 'event-ok' },
+    { time: 'T+5s', msg: `${azCount} Availability Zone${azCount > 1 ? 's' : ''} initialized and healthy`, cls: 'event-ok' },
+    { time: 'T+10s', msg: `Load balancer health checks: all targets passing /health/ready`, cls: 'event-ok' },
+    { time: 'T+15s', msg: `Database in ${cfg.db} configuration: ${cfg.db === 'none' ? 'N/A' : 'replication established'}`, cls: cfg.db === 'single-az' ? 'event-warn' : 'event-ok' },
+    { time: 'T+30s', msg: `Steady state: availability ${availPct.toFixed(4)}% | SLO target: ${cfg.slo}%`, cls: meetsTarget ? 'event-ok' : 'event-err' },
+  ];
+
+  renderSim(cfg, avail, budgetMinutes, meetsTarget, false);
+  document.getElementById('failBtn').disabled = false;
+}
+
+function injectFailure() {
+  const cfg = getConfig();
+  simState.failed = true;
+  simState.failedAZ = 'AZ-1 (us-east-1a)';
+
+  const azCount = getAZCount(cfg.arch);
+  const dbAffected = ['single-az'].includes(cfg.db);
+  const appImpacted = azCount === 1;
+
+  const rtoSeconds = azCount === 1 ? 'No recovery (single AZ)' :
+                     cfg.db === 'single-az' ? '~120s (DB failover required)' :
+                     cfg.db === 'aurora' ? '~30s (Aurora cluster failover)' : '~45s (ALB drain + ASG rebalance)';
+
+  simState.events.push(
+    { time: 'T+0s', msg: `⚡ AZ FAILURE: us-east-1a is unreachable`, cls: 'event-err' },
+    { time: 'T+15s', msg: appImpacted ? '❌ No healthy targets available — service DOWN' : `ALB detected ${azCount === 1 ? 1 : 1} unhealthy target group — rerouting to remaining AZ(s)`, cls: appImpacted ? 'event-err' : 'event-warn' },
+    dbAffected ? { time: 'T+20s', msg: '⚠️ Primary RDS instance unavailable — database failover initiated', cls: 'event-err' } : null,
+    !appImpacted ? { time: 'T+45s', msg: `✅ Traffic rerouted to healthy AZs — estimated ${rtoSeconds} RTO`, cls: 'event-ok' } : null,
+    cfg.db === 'multi-az' && !appImpacted ? { time: 'T+90s', msg: '✅ RDS Multi-AZ failover complete — connections re-established', cls: 'event-ok' } : null,
+    cfg.db === 'aurora' ? { time: 'T+30s', msg: '✅ Aurora cluster auto-failover to replica in healthy AZ', cls: 'event-ok' } : null,
+  ).filter(Boolean);
+
+  renderSim(cfg, calcAvailability(cfg.arch, cfg.db), 0, false, true);
+}
+
+function renderSim(cfg, avail, budgetMinutes, meetsTarget, withFailure) {
+  const availPct = (avail * 100);
+  const azCount = getAZCount(cfg.arch);
+  const azFailedIdx = withFailure ? 0 : -1;
+
+  let sloStatus = 'N/A';
+  if (avail >= 0.9999) sloStatus = '✅ 99.99%+';
+  else if (avail >= 0.9995) sloStatus = '✅ 99.95%+';
+  else if (avail >= 0.999) sloStatus = '✅ 99.9%+';
+  else if (avail >= 0.995) sloStatus = '⚠️ 99.5%+';
+  else sloStatus = '❌ &lt;99.5%';
+
+  const slos = [
+    { label: '99.9%', target: 0.999 },
+    { label: '99.95%', target: 0.9995 },
+    { label: '99.99%', target: 0.9999 },
+  ];
+
+  document.getElementById('simOutput').innerHTML = `
+    <div class="metric-row">
+      <div class="metric-card">
+        <div class="metric-val ${avail >= cfg.slo/100 && !withFailure ? 'green' : withFailure && azCount === 1 ? 'red' : 'yellow'}">${withFailure && azCount === 1 ? '0%' : availPct.toFixed(4) + '%'}</div>
+        <div class="metric-lbl">Theoretical Availability</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:var(--aws-orange)">${azCount}</div>
+        <div class="metric-lbl">Availability Zones</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val ${meetsTarget && !withFailure ? 'green' : 'red'}">${withFailure && azCount === 1 ? 'FAILED' : meetsTarget ? 'MEETS' : 'FAILS'}</div>
+        <div class="metric-lbl">SLO ${cfg.slo}% Target</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:var(--blue)">${withFailure && azCount === 1 ? '∞' : formatBudget(budgetMinutes)}</div>
+        <div class="metric-lbl">Monthly Error Budget</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:20px">
+      <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:12px">SLO Achievability</div>
+      ${slos.map(s => {
+        const meets = avail >= s.target && !withFailure;
+        const fill = Math.min(100, (avail / s.target) * 100);
+        return `<div class="slo-bar">
+          <div class="slo-label">${s.label}</div>
+          <div class="slo-track"><div class="slo-fill" style="width:${fill}%;background:${meets ? 'var(--green)' : fill > 90 ? 'var(--yellow)' : 'var(--red)'}"></div></div>
+          <div class="slo-pct" style="color:${meets ? 'var(--green)' : 'var(--red)'}">${meets ? '✅' : '❌'} ${s.label}</div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:12px">
+      Architecture Diagram ${withFailure ? '— <span style="color:var(--red)">AZ-1 FAILURE INJECTED</span>' : '— Steady State'}
+    </div>
+    <div class="arch-canvas" style="grid-template-columns:${azCount <= 2 ? '1fr '.repeat(azCount) : '1fr 1fr 1fr'}">
+      ${Array.from({length: azCount}, (_, i) => {
+        const failed = withFailure && i === 0;
+        return `<div class="az-box ${failed ? 'failed' : 'healthy'}">
+          <div class="az-title">
+            <div class="status-dot ${failed ? 'red-dot' : 'green-dot'}"></div>
+            AZ-${i+1} (us-east-1${String.fromCharCode(97+i)})
+            ${failed ? '<span style="color:var(--red);font-size:0.7rem">FAILED</span>' : ''}
+          </div>
+          <div class="service-row">
+            <div class="service-chip ${failed ? 'chip-failed' : 'chip-app'}">App Service (${2-i} tasks)</div>
+            ${i === 0 ? `<div class="service-chip ${(withFailure && cfg.db === 'single-az') ? 'chip-failed' : 'chip-db'}">DB ${i===0 ? '(primary)' : '(replica)'}</div>` : `<div class="service-chip chip-db">DB (replica)</div>`}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="timeline" style="margin-top:20px">
+      <div class="timeline-title">Simulation Timeline</div>
+      ${simState.events.map(e => `<div class="event"><div class="event-time">${e.time}</div><div class="event-msg ${e.cls}">${e.msg}</div></div>`).join('')}
+    </div>
+
+    ${withFailure ? `<div class="info-box" style="margin-top:12px">
+      💡 <strong>Error budget impact</strong>: This AZ failure ${azCount === 1 ? 'would completely exhaust your error budget — single-AZ cannot meet any SLO target' : `would consume ${(45 / (30 * 24 * 60) * 100 / ((100 - cfg.slo) / 100)).toFixed(1)}% of your ${cfg.slo}% SLO monthly error budget (based on ~45 second recovery time)`}.
+    </div>` : `<div class="info-box" style="margin-top:12px">
+      💡 <strong>Math explanation</strong>: With ${azCount} independent AZ${azCount > 1 ? 's' : ''} at 99.5% availability each, combined unavailability = ${azCount === 1 ? '0.5%' : (Math.pow(0.005, azCount) * 100).toFixed(6) + '%'}. Click "Inject AZ Failure" to simulate a failure event.
+    </div>`}
+  `;
+}
+
+function formatBudget(min) {
+  if (min >= 60) return (min/60).toFixed(1)+'h';
+  if (min >= 1) return min.toFixed(1)+'m';
+  return (min*60).toFixed(0)+'s';
+}
+</script>
+</body>
+</html>
