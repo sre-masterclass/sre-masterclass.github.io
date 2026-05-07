@@ -10,7 +10,7 @@ no_sidebar: true
   <div class="lesson-header" style="border-bottom: none; padding-bottom: 0;">
     <h1 style="font-size: 2.5rem; margin-bottom: 12px;">Course Map</h1>
     <p class="text-muted" style="font-size: 1.05rem;">
-      Seven complete modules, 32 lessons, and 19 interactive tools.
+      Seven complete modules, 33 lessons, and 20 interactive tools.
       Start at the beginning or jump to any lesson — the sidebar keeps you oriented.
     </p>
   </div>
@@ -135,6 +135,7 @@ no_sidebar: true
       <li><a href="/modules/module-6/6-4-chaos-with-fis/">6.4 — Chaos Engineering with AWS FIS</a></li>
       <li><a href="/modules/module-6/6-5-ecs-eks-sre/">6.5 — ECS/EKS Deployment SRE Patterns</a></li>
       <li><a href="/modules/module-6/6-6-resilience-hub/">6.6 — AWS Resilience Hub &amp; Operational Maturity</a></li>
+      <li><a href="/modules/module-6/6-7-cost-optimization/">6.7 — Cloud Cost Optimization for SREs</a></li>
     </ul>
   </div>
 

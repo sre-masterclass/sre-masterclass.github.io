@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cloud Cost Optimization Framework for SREs — Module 6.7</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0f172a; font-family: 'Segoe UI', system-ui, sans-serif; color: #e2e8f0; }
+  .diagram { max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 1.1rem; color: #FF9900; margin-bottom: 4px; }
+  .subtitle { font-size: 0.8rem; color: #94a3b8; margin-bottom: 24px; }
+  .framework { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .pillar { border-radius: 10px; padding: 16px; border: 1px solid; }
+  .p1 { background: rgba(255,153,0,0.07); border-color: rgba(255,153,0,0.3); }
+  .p2 { background: rgba(34,197,94,0.07); border-color: rgba(34,197,94,0.3); }
+  .p3 { background: rgba(96,165,250,0.07); border-color: rgba(96,165,250,0.3); }
+  .p4 { background: rgba(168,85,247,0.07); border-color: rgba(168,85,247,0.3); }
+  .pillar-title { font-size: 0.82rem; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .pillar-item { font-size: 0.75rem; color: #94a3b8; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); line-height: 1.5; }
+  .pillar-item:first-child { border-top: none; padding-top: 0; }
+  .pillar-item strong { color: #e2e8f0; }
+  .use-map { background: rgba(255,255,255,0.02); border: 1px dashed #334155; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+  .use-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 10px; }
+  .use-row { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.04); font-size: 0.75rem; }
+  .use-row:first-child { border-top: none; }
+  .use-signal { color: #94a3b8; }
+  .use-sre { color: #60a5fa; font-family: monospace; font-size: 0.7rem; }
+  .use-cost { color: #FF9900; }
+  .cost-nine { background: rgba(34,197,94,0.06); border: 1px solid rgba(34,197,94,0.25); border-radius: 8px; padding: 14px; }
+  .cost-nine-title { font-size: 0.72rem; font-weight: 700; color: #22c55e; text-transform: uppercase; margin-bottom: 10px; }
+  .cost-nine-row { display: flex; gap: 12px; font-size: 0.78rem; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.04); }
+  .cost-nine-row:first-child { border-top: none; }
+  .arch-label { color: #94a3b8; min-width: 200px; }
+  .arch-cost { color: #e2e8f0; }
+  .arch-nine { color: #22c55e; font-weight: 700; }
+  .arch-verdict { color: #22c55e; }
+</style>
+</head>
+<body>
+<div class="diagram">
+  <h2>💰 Cloud Cost Optimization Framework for SREs</h2>
+  <div class="subtitle">Module 6.7 · Cost optimization is USE methodology applied to dollars — over-provisioning is a reliability antipattern, not just a finance problem</div>
+
+  <div class="use-map">
+    <div class="use-title">USE Methodology → Cost Optimization Mapping (Module 1.1 Extended)</div>
+    <div class="use-row" style="font-weight:700;color:#e2e8f0;font-size:0.7rem;text-transform:uppercase">
+      <div>Signal Type</div>
+      <div>SRE Use (reliability)</div>
+      <div>Cost Use (optimization)</div>
+    </div>
+    <div class="use-row">
+      <div class="use-signal">Utilization low</div>
+      <div class="use-sre">CPUUtilization &lt; 20% avg</div>
+      <div class="use-cost">→ Over-provisioned; rightsize candidate</div>
+    </div>
+    <div class="use-row">
+      <div class="use-signal">Utilization high</div>
+      <div class="use-sre">CPUUtilization &gt; 80% p99</div>
+      <div class="use-cost">→ Under-provisioned; scale up for SLO</div>
+    </div>
+    <div class="use-row">
+      <div class="use-signal">Saturation signal</div>
+      <div class="use-sre">Throttles, OOM kills, queue depth</div>
+      <div class="use-cost">→ Minimum capacity floor for SLO protection</div>
+    </div>
+    <div class="use-row">
+      <div class="use-signal">Cost anomaly</div>
+      <div class="use-sre">Burn rate alert → page on-call</div>
+      <div class="use-cost">→ Cost Anomaly Detection → investigate root cause</div>
+    </div>
+  </div>
+
+  <div class="framework">
+    <div class="pillar p1">
+      <div class="pillar-title" style="color:#FF9900">📊 Rightsizing</div>
+      <div class="pillar-item"><strong>Tool</strong>: AWS Compute Optimizer (14d CloudWatch data)</div>
+      <div class="pillar-item"><strong>SLO protection</strong>: p99_peak × headroom = minimum capacity; never go below</div>
+      <div class="pillar-item"><strong>Workflow</strong>: Optimizer → load test → apply → monitor 24h</div>
+      <div class="pillar-item"><strong>Savings</strong>: 20–60% for over-provisioned services</div>
+    </div>
+
+    <div class="pillar p2">
+      <div class="pillar-title" style="color:#22c55e">💡 Cost Anomaly Detection</div>
+      <div class="pillar-item"><strong>Tool</strong>: AWS Cost Anomaly Detection → SNS → same topic as SLO alerts</div>
+      <div class="pillar-item"><strong>Spike → root cause</strong>: ASG loops, Lambda retries, deployment bloat</div>
+      <div class="pillar-item"><strong>Triage</strong>: Module 4.2 incident lifecycle applied to cost incidents</div>
+      <div class="pillar-item"><strong>Monitor by</strong>: SERVICE, COST_CATEGORY, or tag dimension</div>
+    </div>
+
+    <div class="pillar p3">
+      <div class="pillar-title" style="color:#60a5fa">🎯 Spot + Savings Plans</div>
+      <div class="pillar-item"><strong>Savings Plans</strong>: 1–3yr commit, up to 72% off, zero architecture change</div>
+      <div class="pillar-item"><strong>Spot architecture</strong>: On-demand base (p95 SLO capacity) + Spot surge</div>
+      <div class="pillar-item"><strong>ECS Fargate Spot</strong>: FARGATE_SPOT provider + FARGATE fallback; 120s notice</div>
+      <div class="pillar-item"><strong>Never Spot</strong>: stateful singletons, primary DB nodes</div>
+    </div>
+
+    <div class="pillar p4">
+      <div class="pillar-title" style="color:#a855f7">🏷️ Cost Allocation Tagging</div>
+      <div class="pillar-item"><strong>Tags</strong>: slo-tier, environment, service, cost-center</div>
+      <div class="pillar-item"><strong>Mission Critical</strong>: full HA investment; generous headroom</div>
+      <div class="pillar-item"><strong>Standard</strong>: multi-AZ, Savings Plans committed</div>
+      <div class="pillar-item"><strong>Best Effort</strong>: Spot-eligible, aggressive rightsizing</div>
+    </div>
+  </div>
+
+  <div class="cost-nine">
+    <div class="cost-nine-title">Cost Per Nine — The Right Metric</div>
+    <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:10px">cost_per_nine = monthly_cost / nines_above_99 &nbsp;·&nbsp; Lower is better — frames cost as a function of delivered reliability</div>
+    <div class="cost-nine-row">
+      <div class="arch-label">Single-AZ, over-provisioned ($2,000/mo, 99.5%)</div>
+      <div class="arch-cost">$2,000/mo</div>
+      <div class="arch-nine">$4,000/nine</div>
+      <div class="arch-verdict" style="color:var(--red)">❌ Expensive reliability</div>
+    </div>
+    <div class="cost-nine-row">
+      <div class="arch-label">Single-AZ, rightsized ($500/mo, 99.5%)</div>
+      <div class="arch-cost">$500/mo</div>
+      <div class="arch-nine">$1,000/nine</div>
+      <div class="arch-verdict" style="color:#eab308">⚠️ Still single-AZ risk</div>
+    </div>
+    <div class="cost-nine-row">
+      <div class="arch-label">Multi-AZ, rightsized ($1,200/mo, 99.99%)</div>
+      <div class="arch-cost">$1,200/mo</div>
+      <div class="arch-nine" style="color:#22c55e">$603/nine</div>
+      <div class="arch-verdict">✅ Best cost-reliability ratio</div>
+    </div>
+    <div style="margin-top:10px;font-size:0.72rem;color:#94a3b8">
+      Multi-AZ is cheaper per nine than single-AZ. "Expensive reliability" is actually the cheapest architecture when measured correctly.
+    </div>
+  </div>
+</div>
+</body>
+</html>

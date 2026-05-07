@@ -153,6 +153,34 @@ course_modules:
         title: "Chaos Engineering Integration in CI/CD"
         slug: 5-3-chaos-integration
 
+  - id: module-6
+    title: "SRE on AWS"
+    slug: module-6
+    color: "#f97316"
+    icon: "☁️"
+    lessons:
+      - id: 6-1
+        title: "AWS Observability Stack"
+        slug: 6-1-aws-observability
+      - id: 6-2
+        title: "Defining SLOs on AWS Services"
+        slug: 6-2-slos-on-aws
+      - id: 6-3
+        title: "Reliability Architecture Patterns"
+        slug: 6-3-reliability-architecture
+      - id: 6-4
+        title: "Chaos Engineering with AWS FIS"
+        slug: 6-4-chaos-with-fis
+      - id: 6-5
+        title: "ECS/EKS Deployment SRE Patterns"
+        slug: 6-5-ecs-eks-sre
+      - id: 6-6
+        title: "AWS Resilience Hub & Operational Maturity"
+        slug: 6-6-resilience-hub
+      - id: 6-7
+        title: "Cloud Cost Optimization for SREs"
+        slug: 6-7-cost-optimization
+
 # Exclude from build
 exclude:
   - Gemfile

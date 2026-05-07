@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Cost Efficiency Analyzer — Module 6.7</title>
+<style>
+  :root { --aws-orange:#FF9900; --aws-dark:#232F3E; --bg:#0f172a; --surface:#1e293b; --surface2:#263345; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --green:#22c55e; --yellow:#eab308; --red:#ef4444; --blue:#60a5fa; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .header { background: var(--aws-dark); padding: 14px 24px; border-bottom: 2px solid var(--aws-orange); display: flex; align-items: center; gap: 10px; }
+  .badge { background: var(--aws-orange); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .layout { display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 52px); }
+  .config { background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+  .main { padding: 20px; overflow-y: auto; }
+  .lbl { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--aws-orange); margin: 16px 0 8px; }
+  .lbl:first-child { margin-top: 0; }
+  select, input[type=number], input[type=range] { width: 100%; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; outline: none; }
+  input[type=range] { padding: 4px; accent-color: var(--aws-orange); }
+  .range-labels { display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .analyze-btn { width: 100%; margin-top: 20px; padding: 12px; background: var(--aws-orange); color: #000; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; }
+  .metric-val { font-size: 1.4rem; font-weight: 700; }
+  .metric-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 4px; }
+  .rec-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .rec-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .risk-badge { padding: 3px 10px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; }
+  .risk-low { background: rgba(34,197,94,0.15); border: 1px solid var(--green); color: var(--green); }
+  .risk-medium { background: rgba(234,179,8,0.15); border: 1px solid var(--yellow); color: var(--yellow); }
+  .risk-high { background: rgba(239,68,68,0.15); border: 1px solid var(--red); color: var(--red); }
+  .rec-detail { font-size: 0.78rem; color: var(--muted); line-height: 1.6; }
+  .utilization-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; margin: 6px 0; }
+  .utilization-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+  .section-hdr { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 12px; margin-top: 20px; }
+  .section-hdr:first-child { margin-top: 0; }
+  .cost-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 20px; }
+  .cost-table th { padding: 10px 12px; text-align: left; background: var(--surface2); color: var(--muted); font-size: 0.7rem; text-transform: uppercase; font-weight: 600; }
+  .cost-table td { padding: 10px 12px; border-top: 1px solid var(--border); }
+  .cost-table .highlight { color: var(--green); font-weight: 700; }
+  .info-box { background: rgba(96,165,250,0.08); border: 1px solid rgba(96,165,250,0.25); border-radius: 8px; padding: 12px; font-size: 0.75rem; color: var(--blue); margin-top: 12px; }
+  .spot-box { background: rgba(34,197,94,0.06); border: 1px solid rgba(34,197,94,0.25); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+  .spot-title { font-size: 0.75rem; font-weight: 700; color: var(--green); text-transform: uppercase; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span>💰</span>
+  <h1 style="font-size:1rem;font-weight:600">AWS Cost Efficiency Analyzer</h1>
+  <span class="badge">MODULE 6.7</span>
+</div>
+<div class="layout">
+  <div class="config">
+    <div class="lbl">Service Type</div>
+    <select id="serviceType">
+      <option value="ecs-fargate">ECS Fargate (CPU/Memory)</option>
+      <option value="ec2">Amazon EC2</option>
+      <option value="lambda">AWS Lambda</option>
+      <option value="rds">Amazon RDS</option>
+    </select>
+
+    <div class="lbl">Current Configuration</div>
+    <select id="currentConfig">
+      <option value="1vcpu-2gb">1 vCPU / 2 GB (~$35/mo)</option>
+      <option value="2vcpu-4gb">2 vCPU / 4 GB (~$70/mo)</option>
+      <option value="4vcpu-8gb" selected>4 vCPU / 8 GB (~$140/mo)</option>
+      <option value="8vcpu-16gb">8 vCPU / 16 GB (~$280/mo)</option>
+      <option value="16vcpu-32gb">16 vCPU / 32 GB (~$560/mo)</option>
+    </select>
+
+    <div class="lbl">Average CPU Utilization</div>
+    <input type="range" id="avgCpu" min="1" max="90" value="12" oninput="document.getElementById('avgCpuLabel').textContent=this.value+'%'">
+    <div class="range-labels"><span>1%</span><span id="avgCpuLabel">12%</span><span>90%</span></div>
+
+    <div class="lbl">Peak (p99) CPU Utilization</div>
+    <input type="range" id="peakCpu" min="5" max="95" value="35" oninput="document.getElementById('peakCpuLabel').textContent=this.value+'%'">
+    <div class="range-labels"><span>5%</span><span id="peakCpuLabel">35%</span><span>95%</span></div>
+
+    <div class="lbl">Average Memory Utilization</div>
+    <input type="range" id="avgMem" min="1" max="90" value="20" oninput="document.getElementById('avgMemLabel').textContent=this.value+'%'">
+    <div class="range-labels"><span>1%</span><span id="avgMemLabel">20%</span><span>90%</span></div>
+
+    <div class="lbl">SLO Tier</div>
+    <select id="sloTier">
+      <option value="mission-critical">Mission Critical (99.99%)</option>
+      <option value="standard" selected>Standard (99.9%)</option>
+      <option value="best-effort">Best Effort (99.5%)</option>
+    </select>
+
+    <div class="lbl">Number of Tasks/Instances</div>
+    <input type="number" id="taskCount" value="4" min="1" max="100">
+
+    <button class="analyze-btn" onclick="analyze()">Analyze Cost Efficiency →</button>
+  </div>
+
+  <div class="main" id="mainContent">
+    <div style="text-align:center;padding:60px;color:var(--muted)">
+      <div style="font-size:2.5rem;margin-bottom:16px">💰</div>
+      <div style="font-size:1rem;font-weight:600;margin-bottom:8px">Configure your workload</div>
+      <div style="font-size:0.82rem">Input your current configuration and utilization metrics. The analyzer will identify over-provisioning, generate rightsizing recommendations with SLO protection, and assess Spot eligibility.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const configs = {
+  '1vcpu-2gb':   { cpu: 1024, mem: 2048, cost: 35 },
+  '2vcpu-4gb':   { cpu: 2048, mem: 4096, cost: 70 },
+  '4vcpu-8gb':   { cpu: 4096, mem: 8192, cost: 140 },
+  '8vcpu-16gb':  { cpu: 8192, mem: 16384, cost: 280 },
+  '16vcpu-32gb': { cpu: 16384, mem: 32768, cost: 560 }
+};
+
+const configLabels = {
+  '1vcpu-2gb': '0.5 vCPU / 1 GB', 
+  '2vcpu-4gb': '1 vCPU / 2 GB',
+  '4vcpu-8gb': '2 vCPU / 4 GB',
+  '8vcpu-16gb': '4 vCPU / 8 GB',
+  '16vcpu-32gb': '8 vCPU / 16 GB'
+};
+const configCosts = { '1vcpu-2gb': 18, '2vcpu-4gb': 35, '4vcpu-8gb': 70, '8vcpu-16gb': 140, '16vcpu-32gb': 280 };
+
+const sloHeadroom = { 'mission-critical': 1.4, 'standard': 1.25, 'best-effort': 1.1 };
+const sloLabels = { 'mission-critical': '99.99%', 'standard': '99.9%', 'best-effort': '99.5%' };
+
+function analyze() {
+  const serviceType = document.getElementById('serviceType').value;
+  const currentConfig = document.getElementById('currentConfig').value;
+  const avgCpu = parseInt(document.getElementById('avgCpu').value);
+  const peakCpu = parseInt(document.getElementById('peakCpu').value);
+  const avgMem = parseInt(document.getElementById('avgMem').value);
+  const sloTier = document.getElementById('sloTier').value;
+  const taskCount = parseInt(document.getElementById('taskCount').value);
+
+  const cfg = configs[currentConfig];
+  const currentCostPerUnit = cfg.cost;
+  const totalCurrentCost = currentCostPerUnit * taskCount;
+
+  // Calculate required capacity
+  const headroom = sloHeadroom[sloTier];
+  const requiredCpuPct = peakCpu * headroom;
+  const requiredMemPct = avgMem * headroom;
+
+  // Determine if over-provisioned
+  const cpuOverProvisioned = requiredCpuPct < 50;
+  const memOverProvisioned = requiredMemPct < 50;
+  const overProvisionedRatio = Math.max(requiredCpuPct, requiredMemPct) / 100;
+
+  // Find recommended configuration
+  const configKeys = Object.keys(configs);
+  const currentIdx = configKeys.indexOf(currentConfig);
+  let recConfigKey = currentConfig;
+  let recConfigLabel = configLabels[currentConfig];
+  let recCost = currentCostPerUnit;
+
+  if (overProvisionedRatio < 0.5 && currentIdx > 0) {
+    // Can drop 2 tiers
+    const newIdx = Math.max(0, currentIdx - 2);
+    recConfigKey = configKeys[newIdx];
+    recConfigLabel = configLabels[recConfigKey];
+    recCost = configCosts[recConfigKey];
+  } else if (overProvisionedRatio < 0.7 && currentIdx > 0) {
+    // Drop 1 tier
+    const newIdx = currentIdx - 1;
+    recConfigKey = configKeys[newIdx];
+    recConfigLabel = configLabels[recConfigKey];
+    recCost = configCosts[recConfigKey];
+  }
+
+  const totalRecCost = recCost * taskCount;
+  const savings = totalCurrentCost - totalRecCost;
+  const savingsPct = ((savings / totalCurrentCost) * 100).toFixed(0);
+
+  // Risk assessment
+  const risk = overProvisionedRatio > 0.7 ? 'low' : overProvisionedRatio > 0.5 ? 'medium' : 'low';
+  const riskLabel = risk === 'low' ? 'LOW RISK' : risk === 'medium' ? 'MEDIUM RISK' : 'HIGH RISK';
+
+  // Spot eligibility
+  const spotEligible = sloTier !== 'mission-critical' && serviceType !== 'rds';
+  const onDemandBase = Math.ceil(taskCount * 0.7);
+  const spotTasks = taskCount - onDemandBase;
+  const spotSavings = spotTasks * recCost * 0.6;
+
+  // Cost per nine
+  const ninesAbove99 = { 'mission-critical': 1.99, 'standard': 0.9, 'best-effort': 0.5 };
+  const costPerNine = (totalCurrentCost / ninesAbove99[sloTier]).toFixed(0);
+  const recCostPerNine = (totalRecCost / ninesAbove99[sloTier]).toFixed(0);
+
+  document.getElementById('mainContent').innerHTML = `
+    <div class="section-hdr">Current Utilization</div>
+    <div class="metric-grid">
+      <div class="metric-card">
+        <div class="metric-val" style="color:${avgCpu < 20 ? 'var(--red)' : avgCpu < 50 ? 'var(--yellow)' : 'var(--green)'}">${avgCpu}%</div>
+        <div class="metric-lbl">Avg CPU Utilization</div>
+        <div class="utilization-bar"><div class="utilization-fill" style="width:${avgCpu}%;background:${avgCpu < 20 ? 'var(--red)' : avgCpu < 50 ? 'var(--yellow)' : 'var(--green)'}"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:${peakCpu > 85 ? 'var(--red)' : peakCpu > 70 ? 'var(--yellow)' : 'var(--green)'}">${peakCpu}%</div>
+        <div class="metric-lbl">Peak (p99) CPU</div>
+        <div class="utilization-bar"><div class="utilization-fill" style="width:${peakCpu}%;background:${peakCpu > 85 ? 'var(--red)' : 'var(--green)'}"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" style="color:${avgMem < 25 ? 'var(--red)' : 'var(--green)'}">${avgMem}%</div>
+        <div class="metric-lbl">Avg Memory Util</div>
+        <div class="utilization-bar"><div class="utilization-fill" style="width:${avgMem}%;background:${avgMem < 25 ? 'var(--red)' : 'var(--green)'}"></div></div>
+      </div>
+    </div>
+
+    <div class="section-hdr">Cost Analysis</div>
+    <table class="cost-table">
+      <thead><tr><th>Configuration</th><th>Units</th><th>Cost/Unit/Mo</th><th>Total/Mo</th><th>Cost per Nine</th></tr></thead>
+      <tbody>
+        <tr>
+          <td style="color:var(--muted)">Current (${currentConfig.replace('-', ' / ')})</td>
+          <td>${taskCount}</td>
+          <td>$${currentCostPerUnit}</td>
+          <td>$${totalCurrentCost}</td>
+          <td style="color:var(--red)">$${costPerNine}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--green)">Recommended (${recConfigLabel})</td>
+          <td>${taskCount}</td>
+          <td>$${recCost}</td>
+          <td class="highlight">$${totalRecCost}</td>
+          <td class="highlight">$${recCostPerNine}</td>
+        </tr>
+        <tr style="border-top:2px solid var(--border)">
+          <td colspan="3" style="color:var(--green);font-weight:700">Monthly Savings</td>
+          <td class="highlight">$${savings} (${savingsPct}%)</td>
+          <td class="highlight">$${parseInt(costPerNine) - parseInt(recCostPerNine)} saved/nine</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="rec-card">
+      <div class="rec-title">
+        Rightsizing Recommendation
+        <span class="risk-badge risk-${risk}">${riskLabel}</span>
+      </div>
+      <div class="rec-detail">
+        <strong>Action</strong>: ${savings > 0 ? `Rightsize from current config to ${recConfigLabel}` : 'Current configuration is appropriately sized'}<br><br>
+        <strong>SLO protection check</strong>: Required CPU capacity = ${requiredCpuPct.toFixed(0)}% (peak ${peakCpu}% × ${headroom} headroom for ${sloLabels[sloTier]} SLO). ${requiredCpuPct <= 85 ? `✅ New config has sufficient headroom.` : `⚠️ Peak utilization is high — validate with load test before applying.`}<br><br>
+        ${risk !== 'low' ? `<strong>Required action</strong>: Run load test at 2× normal traffic on rightsized config. Verify p99 latency ≤ SLO threshold. Monitor SLO dashboard for 24h after applying.` : `<strong>Next step</strong>: Apply recommendation in staging first, validate SLO compliance, then promote to production.`}
+      </div>
+    </div>
+
+    ${spotEligible ? `
+    <div class="spot-box">
+      <div class="spot-title">💡 Additional Savings: Fargate Spot Eligibility</div>
+      <div style="font-size:0.78rem;color:var(--text);line-height:1.6">
+        This ${sloTier} tier service is eligible for Fargate Spot on surge capacity.<br><br>
+        <strong>Recommended split</strong>: ${onDemandBase} on-demand (SLO baseline) + ${spotTasks} Fargate Spot (surge capacity)<br>
+        <strong>Additional monthly savings</strong>: ~$${spotSavings.toFixed(0)} from Spot (est. 60% discount on ${spotTasks} tasks)<br>
+        <strong>SLO protection</strong>: On-demand base handles p95 traffic if all Spot is reclaimed<br>
+        <strong>Total potential savings</strong>: $${(savings + spotSavings).toFixed(0)}/month (${((savings + spotSavings) / totalCurrentCost * 100).toFixed(0)}%)
+      </div>
+    </div>` : `
+    <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:0.75rem;color:var(--muted);margin-bottom:16px">
+      ⚠️ Spot not recommended for ${sloTier === 'mission-critical' ? 'Mission Critical tier services — on-demand baseline required for SLO' : 'database instances — stateful services require on-demand'}
+    </div>`}
+
+    <div class="info-box">
+      💡 <strong>Module 1.1 (USE) connection</strong>: Average CPU ${avgCpu}% indicates ${avgCpu < 20 ? 'severe over-provisioning — your monitoring signals are unreliable at this utilization level' : avgCpu < 40 ? 'moderate over-provisioning — consider rightsizing' : 'healthy utilization — signals are calibrated'}. Cost-per-nine ($${costPerNine} → $${recCostPerNine}) shows the reliability value delivered per dollar of infrastructure spend.
+    </div>
+  `;
+}
+</script>
+</body>
+</html>

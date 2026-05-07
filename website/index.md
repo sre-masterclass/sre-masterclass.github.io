@@ -22,11 +22,11 @@ description: "Master Site Reliability Engineering through hands-on interactive t
 
   <div class="hero-stats">
     <div class="hero-stat">
-      <div class="number">32</div>
+      <div class="number">33</div>
       <div class="label">Lessons</div>
     </div>
     <div class="hero-stat">
-      <div class="number">19</div>
+      <div class="number">20</div>
       <div class="label">Interactive Tools</div>
     </div>
     <div class="hero-stat">
@@ -192,7 +192,7 @@ description: "Master Site Reliability Engineering through hands-on interactive t
           observability, SLO implementation, multi-AZ architecture, FIS chaos
           engineering, ECS/EKS deployments, and Resilience Hub maturity.
         </p>
-        <div class="module-lesson-count">6 lessons &nbsp;·&nbsp; 6 interactive tools</div>
+        <div class="module-lesson-count">7 lessons &nbsp;·&nbsp; 7 interactive tools</div>
       </a>
 
     </div>

@@ -83,6 +83,15 @@ The through-line: **the concepts don't change. The execution surface does.**
       </div>
     </a>
   </li>
+  <li style="margin-bottom: 16px;">
+    <a href="/modules/module-6/6-7-cost-optimization/" style="display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 10px; text-decoration: none; color: #1e293b;">
+      <span style="font-size: 1.4rem;">💰</span>
+      <div>
+        <strong style="display: block; margin-bottom: 4px;">6.7 — Cloud Cost Optimization for SREs</strong>
+        <span style="font-size: 0.85rem; color: #64748b;">Cost overruns are a reliability problem with a dollar sign. USE methodology applied to spend. Right-sizing with SLO protection. AWS Cost Anomaly Detection as your cost incident alerting system. FinOps and SRE working together.</span>
+      </div>
+    </a>
+  </li>
 </ul>
 
 ---
@@ -97,13 +106,14 @@ Module 6 includes six purpose-built interactive tools — one per lesson:
 - **FIS Experiment Builder** — build FIS templates from Entropy Engine scenario starting points
 - **AWS Deployment Gate Simulator** — simulate canary deployments with configurable SLO gates and rollback triggers
 - **Resilience Hub Score Analyzer** — input your architecture, get a scored assessment with prioritized recommendations
+- **AWS Cost Efficiency Analyzer** — input your workload profile and get rightsizing recommendations with savings estimates and SLO impact
 
 ## After this module
 
-You will have completed the full SRE Masterclass. Seven modules, twenty-nine lessons, seventeen interactive tools, and a complete framework spanning strategic foundation to AWS operational maturity.
+You will have completed the full SRE Masterclass. Seven modules, thirty-three lessons, twenty interactive tools, and a complete framework spanning strategic foundation to AWS operational maturity — including cloud cost optimization.
 
 <div style="margin-top: 32px;">
   <a href="/modules/module-6/6-1-aws-observability/" class="btn btn-primary" style="background: linear-gradient(135deg, #f97316, #ea580c); color: white; display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 9999px; text-decoration: none; font-weight: 600;">
-    Begin Lesson 6.1 →
+    Begin Lesson 6.1 → 
   </a>
 </div>

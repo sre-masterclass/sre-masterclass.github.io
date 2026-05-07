@@ -9,7 +9,7 @@ lesson_id: 6-6-resilience-hub
 module_title: "SRE on AWS"
 module_color: "#f97316"
 prev_lesson: /modules/module-6/6-5-ecs-eks-sre/
-next_lesson: /modules/
+next_lesson: /modules/module-6/6-7-cost-optimization/
 ---
 
 ## What this lesson covers
@@ -89,16 +89,8 @@ Input your current architecture components and get a simulated Resilience Hub sc
 
 ---
 
-## Course complete
-
-You've built the complete SRE engineering discipline.
-
-From Module 0's business case and organizational models, through Module 1's monitoring foundations, Module 2's SLO mathematics, Module 3's advanced monitoring, Module 4's incident response, Module 5's CI/CD integration, to Module 6's AWS production implementation.
-
-The question at the start of this course was: what does it actually take to run software reliably? You now have the full answer — not as theory, but as a working system you've built, tested, and broken on purpose.
-
 <div style="margin-top: 28px;">
-  <a href="/modules/" style="background: linear-gradient(135deg, #f97316, #ea580c); color: white; display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 9999px; text-decoration: none; font-weight: 600;">
-    View All Modules →
+  <a href="/modules/module-6/6-7-cost-optimization/" style="background: linear-gradient(135deg, #f97316, #ea580c); color: white; display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 9999px; text-decoration: none; font-weight: 600;">
+    Next: 6.7 — Cloud Cost Optimization →
   </a>
 </div>
