@@ -10,7 +10,7 @@ no_sidebar: true
   <div class="lesson-header" style="border-bottom: none; padding-bottom: 0;">
     <h1 style="font-size: 2.5rem; margin-bottom: 12px;">Course Map</h1>
     <p class="text-muted" style="font-size: 1.05rem;">
-      Six complete modules, 26 lessons, and 13 interactive tools.
+      Seven complete modules, 32 lessons, and 19 interactive tools.
       Start at the beginning or jump to any lesson — the sidebar keeps you oriented.
     </p>
   </div>
@@ -116,6 +116,25 @@ no_sidebar: true
       <li><a href="/modules/module-5/5-1-deployment-automation/">5.1 — Deployment Automation &amp; Progressive Delivery</a></li>
       <li><a href="/modules/module-5/5-2-slo-deployment-gates/">5.2 — SLO-Based Deployment Gates</a></li>
       <li><a href="/modules/module-5/5-3-chaos-integration/">5.3 — Chaos Engineering Integration in CI/CD</a></li>
+    </ul>
+  </div>
+
+  <!-- Module 6 -->
+  <div class="module-card" style="border-left: 4px solid #f97316;">
+    <div class="module-card-header">
+      <span class="module-icon">☁️</span>
+      <div>
+        <h2 style="color: #f97316;">Module 6: SRE on AWS</h2>
+        <p>Apply every SRE concept from Modules 0–5 to AWS production deployments — same principles, AWS-native tooling.</p>
+      </div>
+    </div>
+    <ul class="module-lesson-list">
+      <li><a href="/modules/module-6/6-1-aws-observability/">6.1 — AWS Observability Stack</a></li>
+      <li><a href="/modules/module-6/6-2-slos-on-aws/">6.2 — Defining SLOs on AWS Services</a></li>
+      <li><a href="/modules/module-6/6-3-reliability-architecture/">6.3 — Reliability Architecture Patterns</a></li>
+      <li><a href="/modules/module-6/6-4-chaos-with-fis/">6.4 — Chaos Engineering with AWS FIS</a></li>
+      <li><a href="/modules/module-6/6-5-ecs-eks-sre/">6.5 — ECS/EKS Deployment SRE Patterns</a></li>
+      <li><a href="/modules/module-6/6-6-resilience-hub/">6.6 — AWS Resilience Hub &amp; Operational Maturity</a></li>
     </ul>
   </div>
 

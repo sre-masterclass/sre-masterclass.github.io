@@ -22,11 +22,11 @@ description: "Master Site Reliability Engineering through hands-on interactive t
 
   <div class="hero-stats">
     <div class="hero-stat">
-      <div class="number">26</div>
+      <div class="number">32</div>
       <div class="label">Lessons</div>
     </div>
     <div class="hero-stat">
-      <div class="number">13</div>
+      <div class="number">19</div>
       <div class="label">Interactive Tools</div>
     </div>
     <div class="hero-stat">
@@ -34,7 +34,7 @@ description: "Master Site Reliability Engineering through hands-on interactive t
       <div class="label">Visual Diagrams</div>
     </div>
     <div class="hero-stat">
-      <div class="number">6</div>
+      <div class="number">7</div>
       <div class="label">Complete Modules</div>
     </div>
   </div>
@@ -105,8 +105,8 @@ description: "Master Site Reliability Engineering through hands-on interactive t
   <div class="modules-section-inner">
     <h2>What you'll learn</h2>
     <p class="section-subtitle">
-      Six complete modules covering the full SRE knowledge stack — from strategic
-      foundation to CI/CD integration. All available now.
+      Seven complete modules covering the full SRE knowledge stack — from strategic
+      foundation to AWS production deployments. All available now.
     </p>
 
     <div class="modules-grid">
@@ -181,6 +181,18 @@ description: "Master Site Reliability Engineering through hands-on interactive t
           way you ship, not a thing you check after.
         </p>
         <div class="module-lesson-count">3 lessons &nbsp;·&nbsp; 2 interactive tools</div>
+      </a>
+
+      <a href="/modules/module-6/" class="module-overview-card"
+         style="--module-color: #f97316;">
+        <div class="module-number">☁️ Module 6</div>
+        <h3>SRE on AWS</h3>
+        <p class="module-desc">
+          Apply every SRE concept to AWS production deployments. CloudWatch
+          observability, SLO implementation, multi-AZ architecture, FIS chaos
+          engineering, ECS/EKS deployments, and Resilience Hub maturity.
+        </p>
+        <div class="module-lesson-count">6 lessons &nbsp;·&nbsp; 6 interactive tools</div>
       </a>
 
     </div>
